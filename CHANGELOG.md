@@ -46,8 +46,12 @@ See [Migrating to 0.3.0](Readme.md#-migrating-to-030) for the full upgrade path.
 - `AGENTS.md` as the canonical agent instructions, with `scripts/sync-agent-docs.sh` and a
   `.githooks/pre-commit` hook keeping the four mirrors honest.
 - `SECURITY.md`, this changelog, `CONTRIBUTING.md`, and `.github/dependabot.yml`.
+- Moved `Package.swift` to the repository root so external consumers can add the repository
+  directly via Swift Package Manager, moved the sample app project to `Counter/Counter.xcodeproj`,
+  and added `scripts/build-xcframeworks.sh` with CI verification to package and attach dynamic
+  XCFrameworks on release.
 - CI builds every library against the declared iOS minimum, uses `actions/checkout@v7`, and
-  attaches XCFrameworks on release.
+  enforces lint + tests + XCFramework packaging before publishing.
 - Hosted tests (`UIHostingController` in a real window) proving SwiftUI retains the container's
   store across re-renders, and that `onFirstAppear` fires once per view identity.
 - End-to-end UI tests covering navigation, messages, persistence, and the detached-work round

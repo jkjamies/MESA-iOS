@@ -22,6 +22,7 @@ included:
   - Counter/Counter
 
 excluded:
+  - .build
   - MESA/.build
   - "**/DerivedData"
 

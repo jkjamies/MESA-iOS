@@ -10,10 +10,6 @@
 		2D26206E2F481848009B2795 /* Strata in Frameworks */ = {isa = PBXBuildFile; productRef = 2D26206D2F481848009B2795 /* Strata */; };
 		2D2620702F481848009B2795 /* Trapezio in Frameworks */ = {isa = PBXBuildFile; productRef = 2D26206F2F481848009B2795 /* Trapezio */; };
 		2D2620722F481848009B2795 /* TrapezioNavigation in Frameworks */ = {isa = PBXBuildFile; productRef = 2D2620712F481848009B2795 /* TrapezioNavigation */; };
-		2D4544562F12F45C007AE19F /* Trapezio in Frameworks */ = {isa = PBXBuildFile; productRef = 2D4544552F12F45C007AE19F /* Trapezio */; };
-		2D8949042F3A28C900D50CED /* Trapezio in Frameworks */ = {isa = PBXBuildFile; productRef = 2D8949032F3A28C900D50CED /* Trapezio */; };
-		2D8949062F3A28C900D50CED /* TrapezioNavigation in Frameworks */ = {isa = PBXBuildFile; productRef = 2D8949052F3A28C900D50CED /* TrapezioNavigation */; };
-		2D8949082F3A28C900D50CED /* Strata in Frameworks */ = {isa = PBXBuildFile; productRef = 2D8949072F3A28C900D50CED /* Strata */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -39,52 +35,20 @@
 		2D45441F2F12F2C5007AE19F /* CounterUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CounterUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
-/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		2D2620742F481857009B2795 /* Exceptions for "Counter" folder in "Counter" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				CounterTests/CounterStoreTests.swift,
-				CounterTests/DivideUseCaseTests.swift,
-				CounterTests/Fakes/FakeDivideUseCase.swift,
-				CounterTests/Fakes/FakeInterop.swift,
-				CounterTests/Fakes/FakeSummaryRepository.swift,
-				CounterTests/SummaryStoreTests.swift,
-				CounterTests/TrapezioHostTests.swift,
-				CounterUITests/CounterUITests.swift,
-			);
-			target = 2D4544072F12F2C4007AE19F /* Counter */;
-		};
-		2D2620752F481857009B2795 /* Exceptions for "Counter" folder in "CounterTests" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				CounterTests/CounterStoreTests.swift,
-				CounterTests/DivideUseCaseTests.swift,
-				CounterTests/Fakes/FakeDivideUseCase.swift,
-				CounterTests/Fakes/FakeInterop.swift,
-				CounterTests/Fakes/FakeSummaryRepository.swift,
-				CounterTests/SummaryStoreTests.swift,
-				CounterTests/TrapezioHostTests.swift,
-			);
-			target = 2D4544142F12F2C5007AE19F /* CounterTests */;
-		};
-		2D26207A2F481875009B2795 /* Exceptions for "Counter" folder in "CounterUITests" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				CounterUITests/CounterUITests.swift,
-			);
-			target = 2D45441E2F12F2C5007AE19F /* CounterUITests */;
-		};
-/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
-
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		2D45440A2F12F2C4007AE19F /* Counter */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				2D2620742F481857009B2795 /* Exceptions for "Counter" folder in "Counter" target */,
-				2D2620752F481857009B2795 /* Exceptions for "Counter" folder in "CounterTests" target */,
-				2D26207A2F481875009B2795 /* Exceptions for "Counter" folder in "CounterUITests" target */,
-			);
 			path = Counter;
+			sourceTree = "<group>";
+		};
+		2D4544182F12F2C5007AE19F /* CounterTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CounterTests;
+			sourceTree = "<group>";
+		};
+		2D4544222F12F2C5007AE19F /* CounterUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CounterUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -95,12 +59,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				2D26206E2F481848009B2795 /* Strata in Frameworks */,
-				2D8949042F3A28C900D50CED /* Trapezio in Frameworks */,
 				2D2620702F481848009B2795 /* Trapezio in Frameworks */,
-				2D8949062F3A28C900D50CED /* TrapezioNavigation in Frameworks */,
 				2D2620722F481848009B2795 /* TrapezioNavigation in Frameworks */,
-				2D4544562F12F45C007AE19F /* Trapezio in Frameworks */,
-				2D8949082F3A28C900D50CED /* Strata in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -125,6 +85,8 @@
 			isa = PBXGroup;
 			children = (
 				2D45440A2F12F2C4007AE19F /* Counter */,
+				2D4544182F12F2C5007AE19F /* CounterTests */,
+				2D4544222F12F2C5007AE19F /* CounterUITests */,
 				2DB23A4F2F2E831100482FD0 /* Frameworks */,
 				2D4544092F12F2C4007AE19F /* Products */,
 			);
@@ -167,10 +129,6 @@
 			);
 			name = Counter;
 			packageProductDependencies = (
-				2D4544552F12F45C007AE19F /* Trapezio */,
-				2D8949032F3A28C900D50CED /* Trapezio */,
-				2D8949052F3A28C900D50CED /* TrapezioNavigation */,
-				2D8949072F3A28C900D50CED /* Strata */,
 				2D26206D2F481848009B2795 /* Strata */,
 				2D26206F2F481848009B2795 /* Trapezio */,
 				2D2620712F481848009B2795 /* TrapezioNavigation */,
@@ -192,6 +150,9 @@
 			dependencies = (
 				2D4544172F12F2C5007AE19F /* PBXTargetDependency */,
 			);
+			fileSystemSynchronizedGroups = (
+				2D4544182F12F2C5007AE19F /* CounterTests */,
+			);
 			name = CounterTests;
 			packageProductDependencies = (
 			);
@@ -211,6 +172,9 @@
 			);
 			dependencies = (
 				2D4544212F12F2C5007AE19F /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				2D4544222F12F2C5007AE19F /* CounterUITests */,
 			);
 			name = CounterUITests;
 			packageProductDependencies = (
@@ -639,7 +603,7 @@
 /* Begin XCLocalSwiftPackageReference section */
 		2D26206C2F481848009B2795 /* XCLocalSwiftPackageReference "MESA" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = MESA;
+			relativePath = ..;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -655,22 +619,6 @@
 		2D2620712F481848009B2795 /* TrapezioNavigation */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TrapezioNavigation;
-		};
-		2D4544552F12F45C007AE19F /* Trapezio */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = Trapezio;
-		};
-		2D8949032F3A28C900D50CED /* Trapezio */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = Trapezio;
-		};
-		2D8949052F3A28C900D50CED /* TrapezioNavigation */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = TrapezioNavigation;
-		};
-		2D8949072F3A28C900D50CED /* Strata */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = Strata;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -111,16 +111,18 @@ flowchart LR
 
 | What | Command |
 |:---|:---|
-| Package build | `cd MESA && swift build` |
-| Package tests | `cd MESA && swift test --parallel` |
-| Sample app | `xcodebuild build -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'` |
-| Sample app tests | `xcodebuild test -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'` |
+| Package build | `swift build` |
+| Package tests | `swift test --parallel` |
+| Sample app | `xcodebuild build -project Counter/Counter.xcodeproj -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'` |
+| Sample app tests | `xcodebuild test -project Counter/Counter.xcodeproj -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'` |
+| XCFrameworks | `scripts/build-xcframeworks.sh` |
 | Lint (`swift-format` + `SwiftLint`) | `scripts/lint.sh` |
 | Format (`swift-format`) | `scripts/lint.sh --format` |
 | Agent docs in sync | `scripts/sync-agent-docs.sh --check` |
 
 `swift test` compiles for macOS only. CI additionally builds every library for
-`generic/platform=iOS` to verify the declared iOS minimum, and enforces `scripts/lint.sh`
+`generic/platform=iOS` to verify the declared iOS minimum, packages the distributable
+XCFrameworks via `scripts/build-xcframeworks.sh`, and enforces `scripts/lint.sh`
 (`.swift-format` + `.swiftlint.yml`).
 
 ---
@@ -206,16 +208,17 @@ Year format: `2026` or `2026-<currentYear>`.
 ## 📂 Directory Structure
 ```text
 AGENTS.md                    # Canonical agent instructions (see "Instruction mirrors" below)
-MESA/                        # Swift Package
-  ├── Package.swift
+Package.swift                # Swift Package manifest (root-level for SPM URL consumption)
+MESA/                        # Swift Package targets
   ├── Sources/
   │   ├── Trapezio/          # Core MVI library
   │   ├── TrapezioNavigation/# Navigation library
   │   ├── Strata/            # Clean Arch use case layer
   │   └── TrapezioTest/      # Test utilities (FakeTrapezioNavigator, TestEventSink, etc.)
   └── Tests/
-Counter/                     # Sample Xcode app (iOS 17+, uses SwiftData)
+Counter/                     # Sample Xcode app (Counter.xcodeproj, iOS 17+, uses SwiftData)
 docs/                        # Architecture review and long-form notes
+scripts/                     # Lint, doc sync, and XCFramework packaging scripts
 .claude/skills/              # Repository skills (see below)
 ```
 

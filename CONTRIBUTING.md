@@ -12,17 +12,19 @@ git config core.hooksPath .githooks    # keeps the agent instruction mirrors in 
 
 | What | Command |
 |:---|:---|
-| Package build | `cd MESA && swift build` |
-| Package tests | `cd MESA && swift test --parallel` |
-| Sample app | `xcodebuild build -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'` |
-| Sample app tests | `xcodebuild test -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'` |
+| Package build | `swift build` |
+| Package tests | `swift test --parallel` |
+| Sample app | `xcodebuild build -project Counter/Counter.xcodeproj -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'` |
+| Sample app tests | `xcodebuild test -project Counter/Counter.xcodeproj -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'` |
+| XCFrameworks | `scripts/build-xcframeworks.sh` |
 | Lint (`swift-format` + `SwiftLint`) | `scripts/lint.sh` |
 | Format (`swift-format`) | `scripts/lint.sh --format` |
 | Agent docs in sync | `scripts/sync-agent-docs.sh --check` |
 
 `swift test` compiles for macOS only. CI additionally builds every library for
-`generic/platform=iOS` against the declared minimum, so a change that only breaks iOS will pass
-locally and fail in CI. Build for iOS yourself if you touch anything platform-specific.
+`generic/platform=iOS` against the declared minimum, verifies XCFramework packaging via
+`scripts/build-xcframeworks.sh`, and enforces `scripts/lint.sh`. Build for iOS yourself if you
+touch anything platform-specific.
 
 ## Architecture rules
 
