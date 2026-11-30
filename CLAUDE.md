@@ -55,14 +55,16 @@ We enforce a strict implementation of **Clean Architecture** combined with **MVI
 ### 2. Strata Operations (Use Cases)
 *   **`StrataInteractor<P, T>`**: Open class for one-shot async operations.
     *   Subclass and override `doWork(params:)`.
-    *   Returns `StrataResult<T>`. Call via `execute(params:timeout:)`.
+    *   Returns `StrataResult<T>`. Call via `execute(params:timeout:userInitiated:)`.
     *   Built-in `inProgress` (thread-safe via `OSAllocatedUnfairLock`) and `inProgressStream` (single-consumer `AsyncStream<Bool>`, created in `init`, finished on dealloc). Concurrent executions are refcounted — `inProgress` stays `true` until the last in-flight call finishes.
+    *   Distinguishes user-initiated vs ambient background loads via `userInitiated:` or `StrataUserInitiatedParams` (`isUserInitiated`). Ambient loads wait for `ambientLoadingDelay` (default: 5 seconds, overridable per interactor) on an anchored timer before surfacing `inProgress == true`; user-initiated loads surface immediately and preempt any pending ambient delay.
     *   `executeCatching(params:block:)` bridges throwing code to `StrataResult`. Nothing is re-thrown; `CancellationError` becomes `.failure(StrataCancellationException)`.
-    *   Configurable `timeout` (default: 5 minutes). Exceeding timeout returns `.failure(StrataTimeoutException)`. The timeout is a **cancellation signal, not a hard deadline** — `doWork` is a child task, so `execute` cannot return until it finishes. Check `Task.isCancelled` in long-running work.
+    *   Configurable `timeout` and overridable per-interactor `defaultTimeout` (default: 5 minutes). Exceeding timeout returns `.failure(StrataTimeoutException)`. The timeout is a **cancellation signal, not a hard deadline** — `doWork` is a child task, so `execute` cannot return until it finishes. Check `Task.isCancelled` in long-running work.
 *   **`StrataSubjectInteractor<P, T>`**: Open class for observing streams of data.
     *   Subclass and override `createObservable(params:)`.
-    *   Trigger via `callAsFunction(_:)`, consume via `.stream` property. Never call `createObservable` directly — that bypasses re-trigger cancellation and the `value` cache.
-    *   Re-triggering cancels the previous inner stream automatically.
+    *   Trigger via `callAsFunction(_:)`, tear down via `stop()`, inspect via `isActive`, and consume via `.stream`. Never call `createObservable` directly — that bypasses re-trigger cancellation, `stop()`, `distinctValues`, and the `value` cache.
+    *   Re-triggering cancels the previous inner stream automatically; `stop()` cancels the active inner stream and returns to idle while keeping downstream `.stream` subscriptions open for future triggers.
+    *   `distinctValues` (default `false`, overridable per interactor) suppresses consecutive equal emissions when `T` conforms to `Equatable`.
     *   `.stream` **broadcasts**: every access is an independent subscription and all receive every emission. No replay — subscribe before triggering.
     *   `value` property caches the latest emission (thread-safe, read-only externally).
 *   **`StrataResult<T>`**: Discriminated union (`.success(T)` / `.failure(StrataException)`).
@@ -147,7 +149,7 @@ All features MUST implement these 5 components:
 
 **Cancellation**: Every store owns a `TrapezioTaskBag` (`tasks`). Work started through the store's `launch`/`collect` is cancelled on deallocation. A task capturing its store **strongly** keeps it alive and defeats this — capture `[weak self]` in long-lived work.
 
-**Messages**: Use `TrapezioMessageManager` for transient user-facing messages (snackbars, alerts). Observe via `messagesSequence` (`AsyncStream`). Queue is capped at 10 messages — when a new message is pushed and the queue is full, the oldest message is dropped (FIFO) to make room; no error or back-pressure is emitted. `TrapezioMessage` can be created from a `String` or an `Error`.
+**Messages**: Use `TrapezioMessageManager` for transient user-facing messages (snackbars, alerts). Observe via `messagesSequence` (`AsyncStream`). Queue is capped at 10 messages — when a new message is pushed and the queue is full, the oldest message is dropped (FIFO) to make room; no error or back-pressure is emitted. `TrapezioMessage` requires an explicit user-facing `message: String` and takes an optional `cause: (any Error)?` for logging/diagnostics (never rendered — raw error text is never piped to UI by default).
 
 ### 3. Threading Rules (CRITICAL)
 *   **Presentation**: `@MainActor`. All `TrapezioStore` subclasses, UI state, and `reduce` closures.
@@ -280,17 +282,18 @@ graph LR
 ```
 
 ### Navigation (`TrapezioNavigation`)
-*   **`TrapezioNavigationHost`**: SwiftUI host owning a `NavigationStack`. Accepts a root `TrapezioScreen` and a builder closure `(screen, navigator, interop) -> View`.
+*   **`TrapezioNavigationHost`**: SwiftUI host owning a `NavigationStack`. Accepts a root `TrapezioScreen` and either a `TrapezioRegistry` (`TrapezioNavigationHost(root:registry:onInterop:)`) or a builder closure `(screen, navigator, interop) -> View`.
+*   **`TrapezioRegistry` & `TrapezioScreenFactory`**: Type-safe screen-to-factory registry so apps can register feature factories (`TrapezioScreenFactory` conformers or closures) without a monolithic `switch` statement. Supports an optional `onMissingScreen` fallback and logs a fault on unregistered screen types.
 *   **`TrapezioNavigator`**: `@MainActor` protocol for navigation requests:
-    *   `goTo(_ screen:)` — push a screen. Ignored when that screen is already on top of the stack, so a double tap cannot push twice.
+    *   `goTo(_ screen:)` — push a screen. Ignored when that screen is already on top of the stack (including the root screen when the path is empty), so a double tap cannot push twice.
     *   `dismiss()` — pop the current screen.
     *   `dismissToRoot()` — pop to root.
     *   `dismissTo(_ screen:)` — pop back to a specific screen.
-    *   `popWithResult(key:result:)` — pop and deliver a `TrapezioNavigationResult` to the previous screen.
-    *   `consumeResult(forKey:)` / `consumeResult(forKey:as:)` — single-consumption result retrieval.
-    *   `clearResults()` — removes all unconsumed results. Call during teardown to prevent stale accumulation.
+    *   `popWithResult(key:result:)` — pop and deliver a `TrapezioNavigationResult` to the receiving backstack entry below it. Ignored at root (no-op; result is never stranded).
+    *   `consumeResult(forKey:)` / `consumeResult(forKey:as:)` — single-consumption result retrieval for the current backstack entry.
+    *   `clearResults()` — removes all unconsumed results across all entries.
 *   **`TrapezioNavigationResult`**: Marker protocol (`Sendable`) for typed data passed between screens on pop.
-    *   **Storage scope**: Per navigation stack — each `TrapezioNavigationHost` owns its own `TrapezioNavigator` with an independent keyed result dictionary.
-    *   **Lifecycle**: Results persist in the navigator until consumed or explicitly cleared. `consumeResult` is single-consumption (removes the entry on read; a second call returns `nil`). `consumeResult(forKey:as:)` restores the entry on type mismatch so a subsequent call with the correct type still succeeds. `dismissToRoot()` calls `clearResults()` automatically; `dismiss()` and `dismissTo(_:)` do not. Unconsumed results are never cleared by a timeout — callers must consume or clear them.
+    *   **Storage scope**: Per backstack entry (`UUID`) within each `TrapezioNavigationHost`. Two visits to the same screen type have isolated result scopes, and unconsumed results are automatically discarded whenever their entry leaves the stack (via `dismiss()`, `dismissTo(_:)`, `dismissToRoot()`, or native swipe-back gestures).
+    *   **Lifecycle**: `consumeResult` is single-consumption (removes the entry on read; a second call returns `nil`). `consumeResult(forKey:as:)` leaves the entry intact on type mismatch so a subsequent call with the correct type still succeeds. `dismissToRoot()` also clears root's results via `clearResults()`.
     *   **Thread safety**: `TrapezioNavigator` is `@MainActor`-isolated, so `popWithResult` (store + dismiss) and `consumeResult` are serialized on the main thread with no additional locking needed.
 *   **`TrapezioInterop`**: `@MainActor` protocol for feature-to-app-shell communication (`send(_ event:)`), matching `TrapezioNavigator`'s isolation. Use `ClosureTrapezioInterop` for closure-based handling.

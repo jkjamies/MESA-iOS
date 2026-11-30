@@ -18,7 +18,15 @@ import SwiftUI
 import Trapezio
 import TrapezioNavigation
 
-struct CounterFactory {
+struct CounterFactory: TrapezioScreenFactory {
+    func make(
+        screen: CounterScreen,
+        navigator: any TrapezioNavigator,
+        interop: any TrapezioInterop
+    ) -> some View {
+        Self.make(screen: screen, navigator: navigator, interop: interop)
+    }
+
     @MainActor
     static func make(screen: CounterScreen, navigator: (any TrapezioNavigator)?, interop: (any TrapezioInterop)?) -> some View {
         // Composition Root: what a DI container would otherwise resolve. Everything is built

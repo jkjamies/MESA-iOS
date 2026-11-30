@@ -323,7 +323,7 @@ final class SummaryStore: TrapezioStore<...>, TrapezioLifecycle {
 
 `TrapezioMessageManager` provides transient user-facing messages (snackbars, alerts). Emit via `emit(_:)`, observe via `messagesSequence` (`AsyncStream<[TrapezioMessage]>`), clear via `clearMessage(id:)` or `clearAll()`. The queue is capped at 10 messages — oldest are dropped when over capacity.
 
-`TrapezioMessage` can be created from a `String` or directly from an `Error` (uses `localizedDescription`).
+`TrapezioMessage` requires an explicit user-facing `message: String` and accepts an optional `cause: (any Error)?` for logging and diagnostics. Raw error descriptions are deliberately never rendered by Trapezio so internal details (URLs, paths, SQL) cannot leak into UI copy by default.
 
 ---
 
@@ -357,7 +357,7 @@ All return `@discardableResult` — ignore for fire-and-forget, or store the `Ta
 
 `StrataException` is the base error protocol (`LocalizedError & Sendable` + `message: String`) for all domain failures. It is the error type carried by `StrataResult.failure`. Implement it on simple structs to define domain-specific errors.
 
-It refines `LocalizedError` rather than plain `Error` deliberately: Foundation supplies a `localizedDescription` on every `Error` and the choice is resolved statically, so a value typed as `any Error` would otherwise show "The operation couldn't be completed…" instead of `message`. Conforming to `LocalizedError` makes `message` authoritative everywhere, including `TrapezioMessage(_:)`.
+It refines `LocalizedError` rather than plain `Error` deliberately: Foundation supplies a `localizedDescription` on every `Error` and the choice is resolved statically, so a value typed as `any Error` would otherwise show "The operation couldn't be completed…" instead of `message`. Conforming to `LocalizedError` makes `message` authoritative everywhere `localizedDescription` is read.
 
 ### StrataResult Operations
 
@@ -388,19 +388,19 @@ It refines `LocalizedError` rather than plain `Error` deliberately: Foundation s
 
 `StrataInteractor<P, T>` provides built-in `inProgress` state (thread-safe via `OSAllocatedUnfairLock`) and an `inProgressStream` (`AsyncStream<Bool>`, single-consumer) for binding loading indicators. `executeCatching(params:block:)` bridges throwing code to `StrataResult`.
 
-Concurrent executions are refcounted, so a shared interactor reports `inProgress == true` until the *last* in-flight call finishes. The stream is created once in `init` and finishes when the interactor deallocates.
+Concurrent executions are refcounted, so a shared interactor reports `inProgress == true` until the *last* in-flight call finishes. User-initiated calls report `inProgress` immediately; ambient/background calls (via `userInitiated: false` or conforming `P` to `StrataUserInitiatedParams`) wait for `ambientLoadingDelay` (default: 5 seconds, overridable per interactor) on an anchored timer so brief refreshes never flash a spinner. The stream is created once in `init` and finishes when the interactor deallocates.
 
-`execute(params:timeout:)` supports configurable timeout protection (default: 5 minutes). If `doWork` exceeds the timeout, the result is `.failure(StrataTimeoutException)` and the work task is cancelled.
+`execute(params:timeout:userInitiated:)` supports configurable timeout protection and an overridable per-interactor `defaultTimeout` (default: 5 minutes). If `doWork` exceeds the timeout, the result is `.failure(StrataTimeoutException)` and the work task is cancelled.
 
 The timeout is a **cancellation signal, not a hard deadline**. `doWork` runs as a child task, so `execute` cannot return until it actually finishes. Implementations that ignore cooperative cancellation — a tight synchronous loop, a blocking C call, a request with no cancellation wiring — will run past the timeout and hold the caller. Check `Task.isCancelled` in long-running work.
 
 ### StrataSubjectInteractor
 
-`StrataSubjectInteractor<P, T>` is triggered via `callAsFunction(_:)` and consumed via the `.stream` property. Re-triggering automatically cancels the previous inner stream. The `value` property caches the latest emission (thread-safe, read-only externally).
+`StrataSubjectInteractor<P, T>` is triggered via `callAsFunction(_:)`, torn down via `stop()` (check `isActive`), and consumed via the `.stream` property. Re-triggering automatically cancels the previous inner stream. Override `distinctValues` to `true` to suppress consecutive equal emissions for `Equatable` values. The `value` property caches the latest emission (thread-safe, read-only externally).
 
 `.stream` **broadcasts**: every access opens an independent subscription and all subscriptions receive every emission. Emissions are not replayed, so subscribe before triggering; read `value` for the current cache. Subscriptions end when the consumer stops iterating or when the interactor deallocates.
 
-`createObservable(params:)` is the method you *override*, never the one you call — calling it directly bypasses re-trigger cancellation and the `value` cache.
+`createObservable(params:)` is the method you *override*, never the one you call — calling it directly bypasses re-trigger cancellation, `stop()`, `distinctValues`, and the `value` cache.
 
 **Example: Persistence Actor**
 ```swift
@@ -414,33 +414,29 @@ public actor SummaryRepositoryImpl: SummaryRepository, ModelActor {
 
 ## 🧭 Navigation
 
-Use `TrapezioNavigationHost` to drive navigation. The **Factory** pattern is used to assemble features (Composition Root).
+Use `TrapezioNavigationHost` with a `TrapezioRegistry` (or a builder closure) to drive navigation. Conform feature factories to `TrapezioScreenFactory` (Composition Root) and register them once:
 
 ```swift
-TrapezioNavigationHost(root: CounterScreen(initialValue: 0)) { screen, navigator, interop in
-    switch screen {
-    case let counter as CounterScreen:
-        CounterFactory.make(screen: counter, navigator: navigator, interop: interop)
-    case let summary as SummaryScreen:
-        SummaryFactory.make(screen: summary, navigator: navigator)
-    default:
-        EmptyView()
-    }
+let registry = TrapezioRegistry {
+    $0.register(CounterFactory())
+    $0.register(SummaryFactory())
 }
+
+TrapezioNavigationHost(root: CounterScreen(initialValue: 0), registry: registry)
 ```
 
 ### TrapezioNavigator API
 
 | Method | Description |
 |:---|:---|
-| `goTo(_ screen:)` | Push a screen onto the navigation stack. Ignored when that screen is already on top, so a double tap cannot push twice |
-| `dismiss()` | Pop the current screen |
-| `dismissToRoot()` | Pop to the root of the stack |
-| `dismissTo(_ screen:)` | Pop back to a specific screen |
-| `popWithResult(key:result:)` | Pop and deliver a typed result to the previous screen |
-| `consumeResult(forKey:)` | Consume and return a pending result (single-consumption) |
-| `consumeResult(forKey:as:)` | Type-safe convenience to consume and cast a result |
-| `clearResults()` | Remove all unconsumed results (called automatically by `dismissToRoot()`) |
+| `goTo(_ screen:)` | Push a screen onto the navigation stack. Ignored when that screen is already on top (including at root), so a double tap cannot push twice |
+| `dismiss()` | Pop the current screen (and discard any unconsumed results belonging to it) |
+| `dismissToRoot()` | Pop to the root of the stack and clear unconsumed results |
+| `dismissTo(_ screen:)` | Pop back to a specific screen (discarding results for skipped entries) |
+| `popWithResult(key:result:)` | Pop and deliver a typed result to the receiving backstack entry below (no-op at root) |
+| `consumeResult(forKey:)` | Consume and return a pending result for the current backstack entry (single-consumption) |
+| `consumeResult(forKey:as:)` | Type-safe convenience to consume and cast a result for the current entry |
+| `clearResults()` | Remove all unconsumed results across all entries |
 
 ### Navigation Result Passing
 
@@ -510,7 +506,11 @@ launch(
 
 **`TrapezioInterop` is `@MainActor`,** matching `TrapezioNavigator`. Conformers need the same isolation.
 
-**`goTo` ignores a screen already on top of the stack,** so a double tap can no longer push twice. Pushing the same route again from a deeper screen is unaffected.
+**`TrapezioMessage(_ error: Error)` is removed.** Supply an explicit user-facing string and attach the originating failure as `cause`: `TrapezioMessage(message: "Couldn't save.", cause: error)`. Raw `error.localizedDescription` is no longer piped into UI copy by default.
+
+**`goTo` ignores a screen already on top of the stack (including at root),** so a double tap can no longer push twice. Pushing the same route again from a deeper screen is unaffected.
+
+**Navigation results are scoped per backstack entry.** `popWithResult` at root is a no-op (no longer strands results), and unconsumed results are automatically discarded when their entry leaves the stack (including on native swipe-back).
 
 **Start observation in `onFirstAppear()`.** Conform your store to `TrapezioLifecycle` rather than kicking work off in `init`, so it starts when the view actually appears and is scoped to the store's lifetime.
 

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import SwiftUI
 import Testing
 @testable import Trapezio
 @testable import TrapezioNavigation
@@ -51,6 +52,15 @@ struct TrapezioStackNavigatorTests {
         nav.goTo(FakeScreenB())
 
         #expect(nav.path.count == 1)
+    }
+
+    @Test("goTo ignores pushing the root screen when path is empty")
+    @MainActor func goToIgnoresDuplicateRoot() {
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+
+        nav.goTo(FakeScreenA())
+
+        #expect(nav.path.isEmpty)
     }
 
     @Test("goTo allows the same screen again from a deeper position")
@@ -232,13 +242,12 @@ struct TrapezioStackNavigatorTests {
         #expect(result == nil)
     }
 
-    @Test("multiple results with different keys consumed independently")
+    @Test("multiple results with different keys on the same entry are consumed independently")
     @MainActor func multipleResults() {
         let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
         nav.goTo(FakeScreenB())
-        nav.goTo(FakeScreenC(id: 1))
-
         nav.popWithResult(key: "key_a", result: FakeNavigationResult(value: "a"))
+        nav.goTo(FakeScreenC(id: 1))
         nav.popWithResult(key: "key_b", result: AnotherFakeResult(number: 42))
 
         let a = nav.consumeResult(forKey: "key_a", as: FakeNavigationResult.self)
@@ -246,6 +255,83 @@ struct TrapezioStackNavigatorTests {
 
         #expect(a == FakeNavigationResult(value: "a"))
         #expect(b == AnotherFakeResult(number: 42))
+    }
+
+    @Test("popWithResult at root is a no-op and does not strand a result")
+    @MainActor func popWithResultAtRootDoesNotStrandResult() {
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+
+        nav.popWithResult(key: "orphan", result: FakeNavigationResult(value: "stray"))
+
+        #expect(nav.path.isEmpty)
+        #expect(nav.consumeResult(forKey: "orphan") == nil)
+    }
+
+    @Test("unconsumed result on a popped entry is discarded and does not leak to the screen below")
+    @MainActor func unconsumedResultDiscardedWhenEntryLeavesStack() {
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+        nav.goTo(FakeScreenB())
+        nav.goTo(FakeScreenC(id: 1))
+
+        // Delivers to B's entry.
+        nav.popWithResult(key: "edit", result: FakeNavigationResult(value: "from-c"))
+        // B leaves the stack without consuming it.
+        nav.dismiss()
+
+        // Root A must not see B's unconsumed result.
+        #expect(nav.path.isEmpty)
+        #expect(nav.consumeResult(forKey: "edit") == nil)
+    }
+
+    @Test("two visits to the same screen type have isolated result scopes")
+    @MainActor func duplicateScreenVisitsIsolateResults() {
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+        nav.goTo(FakeScreenB())         // visit 1
+        nav.goTo(FakeScreenC(id: 1))
+        nav.popWithResult(key: "item", result: FakeNavigationResult(value: "for-visit-1"))
+
+        // Push a second visit to FakeScreenB without visit 1 consuming yet.
+        nav.goTo(FakeScreenC(id: 2))
+        nav.goTo(FakeScreenB())         // visit 2
+
+        // Visit 2 must not see visit 1's result.
+        #expect(nav.consumeResult(forKey: "item") == nil)
+
+        // Pop back to visit 1: its result is still intact.
+        nav.dismiss() // pop visit 2
+        nav.dismiss() // pop C(2)
+        let visit1Result = nav.consumeResult(forKey: "item", as: FakeNavigationResult.self)
+        #expect(visit1Result == FakeNavigationResult(value: "for-visit-1"))
+    }
+
+    @Test("native swipe-back mutation of path discards results for popped entry")
+    @MainActor func nativeSwipeBackPrunesResults() {
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+        nav.goTo(FakeScreenB())
+        nav.goTo(FakeScreenC(id: 1))
+        nav.popWithResult(key: "swipe", result: FakeNavigationResult(value: "for-b"))
+
+        // Simulate SwiftUI NavigationStack mutating `$navigator.path` directly on swipe-back.
+        nav.path.removeLast()
+
+        #expect(nav.consumeResult(forKey: "swipe") == nil)
+    }
+
+    @Test("dismissTo discards results of skipped entries while keeping target entry results")
+    @MainActor func dismissToPrunesSkippedEntryResults() {
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+        nav.goTo(FakeScreenB())
+        nav.goTo(FakeScreenC(id: 1))
+        nav.popWithResult(key: "for_b", result: FakeNavigationResult(value: "keep"))
+
+        nav.goTo(FakeScreenC(id: 2))
+        nav.goTo(FakeScreenC(id: 3))
+        nav.popWithResult(key: "for_c2", result: FakeNavigationResult(value: "drop"))
+
+        nav.dismissTo(FakeScreenB())
+
+        #expect(nav.consumeResult(forKey: "for_c2") == nil)
+        #expect(nav.consumeResult(forKey: "for_b", as: FakeNavigationResult.self) == FakeNavigationResult(value: "keep"))
     }
 
     @Test("consumeResult with type returns typed result")
@@ -290,14 +376,104 @@ struct TrapezioStackNavigatorTests {
     @MainActor func clearResults() {
         let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
         nav.goTo(FakeScreenB())
-        nav.goTo(FakeScreenC(id: 1))
         nav.popWithResult(key: "key_a", result: FakeNavigationResult(value: "a"))
+        nav.goTo(FakeScreenC(id: 1))
         nav.popWithResult(key: "key_b", result: AnotherFakeResult(number: 42))
 
         nav.clearResults()
 
         #expect(nav.consumeResult(forKey: "key_a") == nil)
         #expect(nav.consumeResult(forKey: "key_b") == nil)
+    }
+}
+
+// MARK: - TrapezioRegistry Tests
+
+private struct FakeScreenAFactory: TrapezioScreenFactory {
+    let onMake: @MainActor (FakeScreenA) -> Void
+
+    func make(
+        screen: FakeScreenA,
+        navigator: any TrapezioNavigator,
+        interop: any TrapezioInterop
+    ) -> some View {
+        onMake(screen)
+        return Text("A")
+    }
+}
+
+@MainActor
+private func probeView(_ label: String, onBuild: () -> Void) -> Text {
+    onBuild()
+    return Text(label)
+}
+
+@Suite("TrapezioRegistry")
+struct TrapezioRegistryTests {
+
+    @Test("registers and resolves a TrapezioScreenFactory")
+    @MainActor func resolvesScreenFactory() {
+        var resolved = false
+        let registry = TrapezioRegistry {
+            $0.register(FakeScreenAFactory { _ in resolved = true })
+        }
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+
+        #expect(registry.canResolve(FakeScreenA.self))
+        #expect(registry.canResolve(FakeScreenA()))
+        #expect(!registry.canResolve(FakeScreenB.self))
+
+        let view = registry.resolve(FakeScreenA(), navigator: nav, interop: nav.interop)
+        #expect(view != nil)
+        #expect(resolved)
+    }
+
+    @Test("registers and resolves closure factories with typed parameters")
+    @MainActor func resolvesClosureFactory() {
+        var capturedId: Int?
+        let registry = TrapezioRegistry {
+            $0.register(FakeScreenC.self) { screen, _, _ in
+                probeView("C-\(screen.id)") { capturedId = screen.id }
+            }
+        }
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+
+        let view = registry.resolve(FakeScreenC(id: 42), navigator: nav, interop: nav.interop)
+        #expect(view != nil)
+        #expect(capturedId == 42)
+    }
+
+    @Test("re-registering a screen type replaces the previous factory")
+    @MainActor func reregisterReplacesPrevious() {
+        var tag = ""
+        let registry = TrapezioRegistry {
+            $0.register(FakeScreenB.self) { _, _, _ in
+                probeView("first") { tag = "first" }
+            }
+            $0.register(FakeScreenB.self) { _, _, _ in
+                probeView("second") { tag = "second" }
+            }
+        }
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+
+        _ = registry.resolve(FakeScreenB(), navigator: nav, interop: nav.interop)
+        #expect(tag == "second")
+    }
+
+    @Test("unregistered screen returns nil from resolve and invokes onMissingScreen fallback")
+    @MainActor func unregisteredScreenUsesFallback() {
+        var fallbackInvoked = false
+        let registry = TrapezioRegistry {
+            $0.onMissingScreen { _, _, _ in
+                fallbackInvoked = true
+                return AnyView(Text("missing"))
+            }
+        }
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+
+        #expect(registry.resolve(FakeScreenB(), navigator: nav, interop: nav.interop) == nil)
+        _ = registry.view(for: FakeScreenB(), navigator: nav, interop: nav.interop)
+        #expect(fallbackInvoked)
     }
 }
 

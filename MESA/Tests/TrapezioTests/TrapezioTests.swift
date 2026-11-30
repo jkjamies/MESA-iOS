@@ -99,35 +99,41 @@ struct TrapezioMessageTests {
         #expect(a != c)
     }
 
-    @Test("init from Error uses localizedDescription")
-    func initFromError() {
-        enum TestError: Error, LocalizedError {
-            case test
-            var errorDescription: String? { "test error" }
+    @Test("cause defaults to nil")
+    func causeDefaultsToNil() {
+        let msg = TrapezioMessage(message: "Saved.")
+
+        #expect(msg.message == "Saved.")
+        #expect(msg.cause == nil)
+    }
+
+    @Test("message carries cause without rendering raw error description")
+    func carriesCauseWithoutLeakingErrorText() {
+        enum SensitiveError: Error, LocalizedError {
+            case queryFailed
+            var errorDescription: String? { "SQLSTATE[42000] at https://api.internal/v1/users?token=secret" }
         }
 
-        let msg = TrapezioMessage(TestError.test)
-
-        #expect(msg.message == "test error")
-    }
-
-    @Test("init from Error without custom errorDescription uses system description")
-    func initFromErrorNoCustomDescription() {
-        struct PlainError: Error {}
-
-        let msg = TrapezioMessage(PlainError())
-
-        #expect(!msg.message.isEmpty)
-    }
-
-    @Test("init from Error preserves custom id")
-    func initFromErrorCustomId() {
-        struct TestError: Error {}
         let id = UUID()
-
-        let msg = TrapezioMessage(TestError(), id: id)
+        let msg = TrapezioMessage(
+            message: "Couldn't load your profile.",
+            cause: SensitiveError.queryFailed,
+            id: id
+        )
 
         #expect(msg.id == id)
+        #expect(msg.message == "Couldn't load your profile.")
+        #expect(msg.cause is SensitiveError)
+    }
+
+    @Test("equality compares id and message independently of cause")
+    func equalityIgnoresCause() {
+        struct SampleError: Error {}
+        let id = UUID()
+        let withCause = TrapezioMessage(message: "Oops", cause: SampleError(), id: id)
+        let withoutCause = TrapezioMessage(message: "Oops", id: id)
+
+        #expect(withCause == withoutCause)
     }
 }
 

@@ -33,7 +33,7 @@ public struct TrapezioNavigationHost: View {
 
     @State private var navigator: TrapezioStackNavigator
 
-    private let builder: (any TrapezioScreen, any TrapezioNavigator, any TrapezioInterop) -> AnyView
+    private let builder: @MainActor (any TrapezioScreen, any TrapezioNavigator, any TrapezioInterop) -> AnyView
 
     /// - Parameters:
     ///   - root: Root screen for the navigation stack.
@@ -42,11 +42,28 @@ public struct TrapezioNavigationHost: View {
     public init<Content: View>(
         root: any TrapezioScreen,
         onInterop: InteropHandler? = nil,
-        @ViewBuilder builder: @escaping (_ screen: any TrapezioScreen, _ navigator: any TrapezioNavigator, _ interop: any TrapezioInterop) -> Content
+        @ViewBuilder builder: @escaping @MainActor (_ screen: any TrapezioScreen, _ navigator: any TrapezioNavigator, _ interop: any TrapezioInterop) -> Content
     ) {
         _navigator = State(wrappedValue: TrapezioStackNavigator(root: root, onInterop: onInterop))
         self.builder = { (screen: any TrapezioScreen, navigator: any TrapezioNavigator, interop: any TrapezioInterop) -> AnyView in
             AnyView(builder(screen, navigator, interop))
+        }
+    }
+
+    /// Creates a navigation host that resolves screens through a ``TrapezioRegistry``.
+    ///
+    /// - Parameters:
+    ///   - root: Root screen for the navigation stack.
+    ///   - registry: Registry mapping concrete screen types to their view factories.
+    ///   - onInterop: Called when a feature emits a custom interop event.
+    public init(
+        root: any TrapezioScreen,
+        registry: TrapezioRegistry,
+        onInterop: InteropHandler? = nil
+    ) {
+        _navigator = State(wrappedValue: TrapezioStackNavigator(root: root, onInterop: onInterop))
+        self.builder = { screen, navigator, interop in
+            registry.view(for: screen, navigator: navigator, interop: interop)
         }
     }
 
@@ -93,33 +110,54 @@ private let logger = Logger(subsystem: "Trapezio", category: "Navigation")
 @Observable
 internal final class TrapezioStackNavigator: TrapezioNavigator {
 
-    internal var path: [TrapezioAnyScreen] = []
+    internal var path: [TrapezioAnyScreen] = [] {
+        didSet {
+            pruneResultsForRemovedEntries()
+        }
+    }
 
     @ObservationIgnored
-    internal let root: (any TrapezioScreen)?
+    internal let rootEntry: TrapezioAnyScreen
+
+    internal var root: (any TrapezioScreen)? {
+        rootEntry.base
+    }
 
     @ObservationIgnored
     internal let interop: any TrapezioInterop
 
+    /// Pending navigation results keyed first by the receiving backstack entry's UUID, then by
+    /// the caller-supplied result key.
+    ///
+    /// Scoping by entry ensures two features using the same key cannot collide, two visits to
+    /// the same screen type do not share results, and unconsumed results are automatically
+    /// discarded when their entry leaves the stack (including on native swipe-back gestures).
+    ///
     /// Not observed: results are consumed imperatively from lifecycle callbacks, never read
     /// during `body`.
     @ObservationIgnored
-    private var results: [String: any TrapezioNavigationResult] = [:]
+    private var resultsByEntry: [UUID: [String: any TrapezioNavigationResult]] = [:]
+
+    /// The identity of the currently visible top entry (either the top of `path` or `rootEntry`).
+    private var currentEntryId: UUID {
+        path.last?.id ?? rootEntry.id
+    }
 
     internal init(root: any TrapezioScreen, onInterop: TrapezioNavigationHost.InteropHandler?) {
-        self.root = root
+        self.rootEntry = TrapezioAnyScreen(root)
         self.interop = ClosureTrapezioInterop { event in
             onInterop?(event)
         }
     }
 
     internal func goTo(_ screen: any TrapezioScreen) {
-        // Guard against the double-tap duplicate push. `TrapezioAnyScreen` deliberately hashes
-        // on a per-entry UUID so the same route can legitimately appear at several depths, which
-        // means the path itself cannot dedupe. Comparing against the top of the stack is enough:
-        // two taps land back-to-back, while a genuine re-entry to the same route always has a
-        // different screen in between.
-        if let top = path.last, AnyHashable(top.base) == AnyHashable(screen) {
+        // Guard against the double-tap duplicate push, including when at root.
+        // `TrapezioAnyScreen` hashes on a per-entry UUID so the same route can legitimately
+        // appear at several depths, which means the path itself cannot dedupe. Comparing
+        // against the current top screen (or root when the path is empty) is enough: two taps
+        // land back-to-back, while a genuine re-entry always has another screen in between.
+        let topScreen = path.last?.base ?? rootEntry.base
+        if AnyHashable(topScreen) == AnyHashable(screen) {
             logger.debug("goTo ignored — screen is already on top of the stack.")
             return
         }
@@ -135,7 +173,7 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
         path.removeAll()
         clearResults()
     }
-    
+
     internal func dismissTo(_ screen: any TrapezioScreen) {
         // Find the last occurrence of the screen in the path to pop back to the most recent instance.
         // Use AnyHashable for proper Equatable comparison (hashValue alone risks collisions).
@@ -147,32 +185,63 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
              if newPath.count < path.count {
                  path = newPath
              }
-        } else if let root = root, AnyHashable(root) == target {
+        } else if AnyHashable(rootEntry.base) == target {
              path.removeAll()
         } else {
+            // Dynamic descriptions default to `.private` in OSLog, keeping route parameters redacted.
             logger.warning("dismissTo(\(String(describing: screen))) failed — screen not found in stack.")
         }
     }
 
     internal func popWithResult<R: TrapezioNavigationResult>(key: String, result: R) {
-        results[key] = result
+        // Only publish the result if there is a screen below to receive it. Storing a result
+        // when already at root would strand it because `dismiss()` is a no-op there.
+        guard !path.isEmpty else {
+            logger.debug("popWithResult ignored — already at root.")
+            return
+        }
+        let targetEntryId = path.count >= 2 ? path[path.count - 2].id : rootEntry.id
+        resultsByEntry[targetEntryId, default: [:]][key] = result
         dismiss()
     }
 
     internal func consumeResult(forKey key: String) -> (any TrapezioNavigationResult)? {
-        results.removeValue(forKey: key)
+        guard var forEntry = resultsByEntry[currentEntryId],
+              let raw = forEntry.removeValue(forKey: key) else { return nil }
+        if forEntry.isEmpty {
+            resultsByEntry.removeValue(forKey: currentEntryId)
+        } else {
+            resultsByEntry[currentEntryId] = forEntry
+        }
+        return raw
     }
 
     internal func consumeResult<R: TrapezioNavigationResult>(forKey key: String, as type: R.Type) -> R? {
-        guard let raw = results.removeValue(forKey: key) else { return nil }
-        if let typed = raw as? R { return typed }
-        // Type mismatch — restore the result so it isn't silently lost.
-        results[key] = raw
+        guard var forEntry = resultsByEntry[currentEntryId],
+              let raw = forEntry.removeValue(forKey: key) else { return nil }
+        if let typed = raw as? R {
+            if forEntry.isEmpty {
+                resultsByEntry.removeValue(forKey: currentEntryId)
+            } else {
+                resultsByEntry[currentEntryId] = forEntry
+            }
+            return typed
+        }
+        // Type mismatch — leave the stored entry untouched so a call with the right type succeeds.
+        // Dynamic descriptions default to `.private` in OSLog.
         logger.warning("consumeResult(forKey: \(key)) type mismatch: expected \(String(describing: R.self)), got \(String(describing: Swift.type(of: raw)))")
         return nil
     }
 
     internal func clearResults() {
-        results.removeAll()
+        resultsByEntry.removeAll()
+    }
+
+    /// Discards pending results addressed to entries that are no longer on the stack.
+    private func pruneResultsForRemovedEntries() {
+        guard !resultsByEntry.isEmpty else { return }
+        var validIds = Set(path.map(\.id))
+        validIds.insert(rootEntry.id)
+        resultsByEntry = resultsByEntry.filter { validIds.contains($0.key) }
     }
 }

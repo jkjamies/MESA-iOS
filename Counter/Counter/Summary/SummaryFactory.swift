@@ -19,7 +19,15 @@ import Trapezio
 import TrapezioNavigation
 import SwiftData
 
-struct SummaryFactory {
+struct SummaryFactory: TrapezioScreenFactory {
+    func make(
+        screen: SummaryScreen,
+        navigator: any TrapezioNavigator,
+        interop: any TrapezioInterop
+    ) -> some View {
+        Self.make(screen: screen, navigator: navigator)
+    }
+
     @MainActor
     static func make(screen: SummaryScreen, navigator: (any TrapezioNavigator)?) -> some View {
         // Composition Root: the whole graph is assembled *inside* the autoclosure, so the
