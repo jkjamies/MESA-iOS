@@ -43,12 +43,17 @@ if ! swift format lint --strict --recursive --parallel --configuration .swift-fo
   status=1
 fi
 
-echo "==> Running swiftlint lint --strict"
+echo "==> Running swiftlint lint --strict (sources)"
 if ! command -v swiftlint >/dev/null 2>&1; then
   echo "error: swiftlint not found. Install with: brew install swiftlint" >&2
   exit 1
 fi
 if ! swiftlint lint --strict --config .swiftlint.yml; then
+  status=1
+fi
+
+echo "==> Running swiftlint lint --strict (tests)"
+if ! swiftlint lint --strict --config .swiftlint-tests.yml; then
   status=1
 fi
 

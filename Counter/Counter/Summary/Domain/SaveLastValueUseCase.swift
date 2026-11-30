@@ -28,7 +28,7 @@ public final class SaveLastValueUseCase: StrataInteractor<Int, Void> {
         super.init()
     }
 
-    public override func doWork(params: Int) async -> StrataResult<Void> {
+    override public func doWork(params: Int) async -> StrataResult<Void> {
         return await executeCatching(params: params) { val in
             try await repository.saveValue(val)
         }

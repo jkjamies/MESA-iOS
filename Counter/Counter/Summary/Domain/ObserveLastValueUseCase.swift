@@ -27,7 +27,7 @@ public class ObserveLastValueUseCase: StrataSubjectInteractor<Void, Int?> {
         super.init()
     }
 
-    public override func createObservable(params: Void) -> AsyncStream<Int?> {
+    override public func createObservable(params: Void) -> AsyncStream<Int?> {
         return repository.observeLastValue()
     }
 }

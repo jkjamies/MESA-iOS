@@ -67,7 +67,7 @@ public actor SummaryRepositoryImpl: SummaryRepository, ModelActor {
         }
     }
 
-    public nonisolated func observeLastValue() -> AsyncStream<Int?> {
+    nonisolated public func observeLastValue() -> AsyncStream<Int?> {
         // We use a Task to bridge to the actor and manage the observation stream
         return AsyncStream { continuation in
             let id = UUID()

@@ -54,7 +54,7 @@ open class StrataSubjectInteractor<P: Sendable, T: Sendable>: @unchecked Sendabl
     }
 
     private struct ValueState: Sendable {
-        var value: T? = nil
+        var value: T?
         var hasEmitted: Bool = false
     }
 

@@ -12,16 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# SwiftLint owns static analysis and safety checks.
+# SwiftLint owns static analysis and safety checks for production sources.
+# Test targets use .swiftlint-tests.yml (extending this config).
 # Formatting is owned by Apple's built-in `swift format` (.swift-format), so pure
 # formatting rules that overlap with swift-format are disabled here.
 
 included:
   - MESA/Sources
-  - MESA/Tests
   - Counter/Counter
-  - Counter/CounterTests
-  - Counter/CounterUITests
 
 excluded:
   - MESA/.build
@@ -40,11 +38,12 @@ opt_in_rules:
 
 disabled_rules:
   # Formatting rules owned by swift-format
+  - closure_parameter_position
   - colon
   - comma
+  - function_name_whitespace
   - leading_whitespace
   - opening_brace
-  - operator_whitespace
   - return_arrow_whitespace
   - statement_position
   - trailing_comma
