@@ -255,7 +255,7 @@ All generated files MUST include the Apache 2.0 license header:
 
 ## Step 6: Verify
 
-Run `cd MESA && swift test --parallel` for the affected modules to verify compilation.
+Run `swift test --parallel` for the affected modules to verify compilation.
 
 Report:
 - Which files were created

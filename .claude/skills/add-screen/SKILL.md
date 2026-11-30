@@ -274,7 +274,7 @@ All generated files MUST include the Apache 2.0 license header:
 
 ## Step 8: Verify
 
-Run `cd MESA && swift build` to verify compilation.
+Run `swift build` to verify compilation.
 
 Report:
 - Which files were created

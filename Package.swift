@@ -28,8 +28,8 @@ let strictSwift6: [SwiftSetting] = [
 let package = Package(
     name: "MESA",
     platforms: [
-        .iOS(.v17),     // Your primary target
-        .macOS(.v14)    // The "Helper" target for fast local testing/indexing
+        .iOS(.v17), // Primary target
+        .macOS(.v14), // Helper target for fast local testing/indexing
     ],
     products: [
         // Products define the executables and libraries a package produces, making them visible to other packages.
@@ -55,40 +55,48 @@ let package = Package(
         // Targets can depend on other targets in this package and products from dependencies.
         .target(
             name: "Trapezio",
+            path: "MESA/Sources/Trapezio",
             swiftSettings: strictSwift6
         ),
         .target(
             name: "TrapezioNavigation",
             dependencies: ["Trapezio"],
+            path: "MESA/Sources/TrapezioNavigation",
             swiftSettings: strictSwift6
         ),
         .testTarget(
             name: "TrapezioTests",
             dependencies: ["Trapezio"],
+            path: "MESA/Tests/TrapezioTests",
             swiftSettings: strictSwift6
         ),
         .target(
             name: "Strata",
+            path: "MESA/Sources/Strata",
             swiftSettings: strictSwift6
         ),
         .testTarget(
             name: "TrapezioNavigationTests",
             dependencies: ["TrapezioNavigation"],
+            path: "MESA/Tests/TrapezioNavigationTests",
             swiftSettings: strictSwift6
         ),
         .testTarget(
             name: "StrataTests",
             dependencies: ["Strata"],
+            path: "MESA/Tests/StrataTests",
             swiftSettings: strictSwift6
         ),
         .target(
             name: "TrapezioTest",
             dependencies: ["Trapezio", "TrapezioNavigation"],
+            path: "MESA/Sources/TrapezioTest",
             swiftSettings: strictSwift6
         ),
         .testTarget(
             name: "TrapezioTestTests",
             dependencies: ["TrapezioTest"],
+            path: "MESA/Tests/TrapezioTestTests",
             swiftSettings: strictSwift6
         ),
     ]

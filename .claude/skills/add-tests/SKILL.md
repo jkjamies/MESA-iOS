@@ -282,7 +282,7 @@ All generated files MUST include the Apache 2.0 license header:
 ## Step 7: Verify
 
 After generating or updating tests, attempt to compile:
-- MESA library: `cd MESA && swift test --parallel`
-- Counter app: Report the run command to the user: `xcodebuild test -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'`
+- MESA library: `swift test --parallel`
+- Counter app: Report the run command to the user: `xcodebuild test -project Counter/Counter.xcodeproj -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'`
 
 Fix any compilation issues before finishing.

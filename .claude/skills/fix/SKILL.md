@@ -80,9 +80,9 @@ If the fix requires changes across multiple files (e.g., a renamed protocol), up
 ## Step 5: Verify
 
 After applying the fix:
-- If it was a **build error:** Run `cd MESA && swift build` to verify it compiles
-- If it was a **test failure:** Run `cd MESA && swift test --parallel` to verify it passes
-- If it was a **Counter app error:** Run `xcodebuild build -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'`
+- If it was a **build error:** Run `swift build` to verify it compiles
+- If it was a **test failure:** Run `swift test --parallel` to verify it passes
+- If it was a **Counter app error:** Run `xcodebuild build -project Counter/Counter.xcodeproj -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'`
 - If it was a **runtime crash or logic bug:** Verify the fix compiles and explain what changed
 
 Report what was wrong and what was changed.

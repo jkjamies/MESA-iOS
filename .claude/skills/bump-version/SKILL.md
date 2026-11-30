@@ -84,10 +84,10 @@ entry written in Step 4 — they should not tell different stories.
 Report:
 - Previous and new version
 - Which files were updated alongside `VERSION`
-- The expected release tag format: `v{VERSION}` (e.g., `v0.3.0`)
+- The expected release tag format: `{VERSION}` (e.g., `0.3.0`, without a `v` prefix — standard for SwiftPM, with GitHub release title `v{VERSION}`)
 - The generated release notes
 - Remind the user:
   1. Commit the `VERSION`, `CHANGELOG.md`, and README changes together
   2. Push to main — a draft release will be created automatically by `draft-release.yml`
   3. Review and publish the draft release on GitHub
-  4. `publish-release.yml` validates the package and attaches the XCFrameworks on publish
+  4. `publish-release.yml` runs lint, build, and tests, then packages and attaches the XCFrameworks on publish

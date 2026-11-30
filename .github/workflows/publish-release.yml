@@ -16,13 +16,20 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Ensure SwiftLint is installed
+        run: |
+          if ! command -v swiftlint >/dev/null 2>&1; then
+            brew install swiftlint
+          fi
+
+      - name: Run swift-format lint and SwiftLint
+        run: scripts/lint.sh
+
       - name: Build Package
         run: swift build
-        working-directory: MESA
 
       - name: Run Tests
         run: swift test --parallel
-        working-directory: MESA
 
   xcframework:
     name: XCFramework (${{ matrix.scheme }})
@@ -39,34 +46,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Archive for device and simulator
-        working-directory: MESA
+      - name: Build and package XCFramework
         env:
           SCHEME: ${{ matrix.scheme }}
-        run: |
-          set -euo pipefail
-          for platform in "iOS" "iOS Simulator"; do
-            slug="${platform// /-}"
-            xcodebuild archive \
-              -scheme "$SCHEME" \
-              -destination "generic/platform=$platform" \
-              -archivePath "$RUNNER_TEMP/$SCHEME-$slug.xcarchive" \
-              -quiet \
-              SKIP_INSTALL=NO \
-              BUILD_LIBRARY_FOR_DISTRIBUTION=YES
-          done
-
-      - name: Create XCFramework
-        env:
-          SCHEME: ${{ matrix.scheme }}
-        run: |
-          set -euo pipefail
-          xcodebuild -create-xcframework \
-            -framework "$RUNNER_TEMP/$SCHEME-iOS.xcarchive/Products/usr/local/lib/$SCHEME.framework" \
-            -framework "$RUNNER_TEMP/$SCHEME-iOS-Simulator.xcarchive/Products/usr/local/lib/$SCHEME.framework" \
-            -output "$RUNNER_TEMP/$SCHEME.xcframework"
-          cd "$RUNNER_TEMP"
-          zip -qry "$SCHEME.xcframework.zip" "$SCHEME.xcframework"
+        run: scripts/build-xcframeworks.sh "$RUNNER_TEMP/xcframeworks" "$SCHEME"
 
       - name: Attach to release
         env:
@@ -77,4 +60,4 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          gh release upload "$TAG" "$RUNNER_TEMP/$SCHEME.xcframework.zip" --clobber
+          gh release upload "$TAG" "$RUNNER_TEMP/xcframeworks/$SCHEME.xcframework.zip" --clobber
