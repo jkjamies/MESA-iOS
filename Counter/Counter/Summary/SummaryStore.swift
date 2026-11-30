@@ -25,10 +25,12 @@ final class SummaryStore: TrapezioStore<SummaryScreen, SummaryState, SummaryEven
     private let saveUseCase: SaveLastValueUseCase
     private let observeUseCase: ObserveLastValueUseCase
 
-    init(screen: SummaryScreen,
-         navigator: (any TrapezioNavigator)?,
-         saveUseCase: SaveLastValueUseCase,
-         observeUseCase: ObserveLastValueUseCase) {
+    init(
+        screen: SummaryScreen,
+        navigator: (any TrapezioNavigator)?,
+        saveUseCase: SaveLastValueUseCase,
+        observeUseCase: ObserveLastValueUseCase
+    ) {
         self.navigator = navigator
         self.saveUseCase = saveUseCase
         self.observeUseCase = observeUseCase

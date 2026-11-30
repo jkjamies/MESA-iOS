@@ -76,7 +76,7 @@ struct TrapezioTaskBagTests {
     func completedTasksPrune() async {
         let bag = TrapezioTaskBag()
 
-        let tasks = (0..<5).map { _ in bag.addDetached { } }
+        let tasks = (0..<5).map { _ in bag.addDetached {} }
         for task in tasks { await task.value }
 
         // Self-removal is the last statement in each task body, which has now completed.
@@ -107,7 +107,7 @@ struct TrapezioTaskBagTests {
     @Test("cancelAll is safe to call twice")
     func cancelAllIdempotent() {
         let bag = TrapezioTaskBag()
-        bag.addDetached { }
+        bag.addDetached {}
         bag.cancelAll()
         bag.cancelAll()
 

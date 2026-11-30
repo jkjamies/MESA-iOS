@@ -21,19 +21,19 @@ import TrapezioNavigation
 
 @MainActor
 final class CounterStoreTests: XCTestCase {
-    
+
     var store: CounterStore!
     var interop: FakeInterop!
-    
+
     override func setUp() {
         super.setUp()
-        
+
         // 2. Manual Injection: We provide the fake directly.
         // This is where we "simulate" a DI override.
         let screen = CounterScreen(initialValue: 10)
         let fakeUsecase = FakeDivideUsecase()
         interop = FakeInterop()
-        
+
         store = CounterStore(
             screen: screen,
             divideUsecase: fakeUsecase,
@@ -65,7 +65,7 @@ final class CounterStoreTests: XCTestCase {
         try await Task.sleep(nanoseconds: 10_000_000) // 10ms
         XCTAssertEqual(store.state.count, 5, "The count should be divided by 2 instantly using the fake.")
     }
-    
+
     /// `onFirstAppear` is what the runtime calls from the view; a headless test calls it directly.
     func test_onFirstAppear_bindsMessageQueue() async throws {
         store.onFirstAppear()
@@ -96,13 +96,13 @@ final class CounterStoreTests: XCTestCase {
 
     func test_requestHelp_sendsInteropEvent() {
         store.handle(event: .requestHelp)
-        
+
         XCTAssertEqual(interop.sentEvents.count, 1)
         guard let event = interop.sentEvents.first as? AppInterop else {
             XCTFail("Event was not AppInterop")
             return
         }
-        
+
         if case .showAlert(let message) = event {
             XCTAssertEqual(message, "This is a simple counter. Press +/- to change value.")
         } else {

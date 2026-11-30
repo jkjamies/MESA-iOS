@@ -93,7 +93,7 @@ open class TrapezioStore<S: TrapezioScreen, State: TrapezioState, Event: Trapezi
     /// Called by the runtime whenever the UI emits an event. The default implementation is a no-op.
     ///
     /// - Parameter event: The user intent to handle.
-    open func handle(event: Event) { }
+    open func handle(event: Event) {}
 
     /// Mutates state using copy-on-write semantics.
     ///

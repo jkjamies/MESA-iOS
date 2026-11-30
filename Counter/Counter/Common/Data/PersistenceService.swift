@@ -30,9 +30,7 @@ public final class PersistenceService {
     public let isEphemeral: Bool
 
     private init() {
-        let schema = Schema([
-            MESAModel.self,
-        ])
+        let schema = Schema([MESAModel.self])
         // Application Support is not guaranteed to exist on iOS, and SwiftData will not create
         // intermediate directories for an explicit store URL — without this the container fails
         // to open and we silently fall back to in-memory.

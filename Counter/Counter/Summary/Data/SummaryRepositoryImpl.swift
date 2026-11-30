@@ -20,16 +20,16 @@ import SwiftData
 public actor SummaryRepositoryImpl: SummaryRepository, ModelActor {
     public let modelContainer: ModelContainer
     public let modelExecutor: any ModelExecutor
-    
+
     // Simple notification bus
     private var observers: [UUID: AsyncStream<Void>.Continuation] = [:]
-    
+
     public init(container: ModelContainer) {
         self.modelContainer = container
         let context = ModelContext(container)
         self.modelExecutor = DefaultSerialModelExecutor(modelContext: context)
     }
-    
+
     public func saveValue(_ value: Int) async throws {
         let context = self.modelContext
         // Sorted to match `fetchCurrentValueSafe`, so read and write always agree on which row
@@ -47,11 +47,11 @@ public actor SummaryRepositoryImpl: SummaryRepository, ModelActor {
             let newModel = MESAModel(lastSavedValue: value)
             context.insert(newModel)
         }
-        
+
         try context.save()
         notifyObservers()
     }
-    
+
     private func notifyObservers() {
         // Drop continuations whose consumer has gone away. `onTermination` normally handles
         // this, but pruning on yield means a missed termination cannot accumulate observers —
@@ -66,28 +66,28 @@ public actor SummaryRepositoryImpl: SummaryRepository, ModelActor {
             observers.removeValue(forKey: id)
         }
     }
-    
+
     public nonisolated func observeLastValue() -> AsyncStream<Int?> {
         // We use a Task to bridge to the actor and manage the observation stream
         return AsyncStream { continuation in
             let id = UUID()
             let (stream, observerContinuation) = AsyncStream<Void>.makeStream()
-            
+
             let task = Task {
                 // Register observer on actor
                 await self.addObserver(id: id, continuation: observerContinuation)
-                
+
                 // Initial emit
                 let initial = await self.fetchCurrentValueSafe()
                 continuation.yield(initial)
-                
+
                 // Forward updates
                 for await _ in stream {
                     let updated = await self.fetchCurrentValueSafe()
                     continuation.yield(updated)
                 }
             }
-            
+
             continuation.onTermination = { _ in
                 task.cancel()
                 // Cleanup observer from actor
@@ -97,16 +97,16 @@ public actor SummaryRepositoryImpl: SummaryRepository, ModelActor {
             }
         }
     }
-    
+
     // Helper to modify state (must be on actor)
     private func addObserver(id: UUID, continuation: AsyncStream<Void>.Continuation) {
         observers[id] = continuation
     }
-    
+
     private func removeObserver(id: UUID) {
         observers.removeValue(forKey: id)
     }
-    
+
     private func fetchCurrentValueSafe() -> Int? {
         // Helper running on the actor
         let descriptor = FetchDescriptor<MESAModel>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])

@@ -83,17 +83,19 @@ public protocol TrapezioScreenFactory {
 public struct TrapezioRegistry {
 
     /// Fallback rendered when a screen type has no registered factory.
-    public typealias FallbackBuilder = @MainActor (
-        _ screen: any TrapezioScreen,
-        _ navigator: any TrapezioNavigator,
-        _ interop: any TrapezioInterop
-    ) -> AnyView
+    public typealias FallbackBuilder =
+        @MainActor (
+            _ screen: any TrapezioScreen,
+            _ navigator: any TrapezioNavigator,
+            _ interop: any TrapezioInterop
+        ) -> AnyView
 
-    private typealias ErasedFactory = @MainActor (
-        _ screen: any TrapezioScreen,
-        _ navigator: any TrapezioNavigator,
-        _ interop: any TrapezioInterop
-    ) -> AnyView
+    private typealias ErasedFactory =
+        @MainActor (
+            _ screen: any TrapezioScreen,
+            _ navigator: any TrapezioNavigator,
+            _ interop: any TrapezioInterop
+        ) -> AnyView
 
     private var factories: [ObjectIdentifier: ErasedFactory] = [:]
     private var missingScreenHandler: FallbackBuilder?
@@ -121,11 +123,12 @@ public struct TrapezioRegistry {
     /// Re-registering the same screen type replaces the previous factory.
     public mutating func register<S: TrapezioScreen, Content: View>(
         _ screenType: S.Type = S.self,
-        @ViewBuilder factory: @escaping @MainActor (
-            _ screen: S,
-            _ navigator: any TrapezioNavigator,
-            _ interop: any TrapezioInterop
-        ) -> Content
+        @ViewBuilder factory:
+            @escaping @MainActor (
+                _ screen: S,
+                _ navigator: any TrapezioNavigator,
+                _ interop: any TrapezioInterop
+            ) -> Content
     ) {
         let key = ObjectIdentifier(screenType)
         factories[key] = { screen, navigator, interop in

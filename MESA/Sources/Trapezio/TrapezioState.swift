@@ -28,4 +28,4 @@ import Foundation
 /// ```
 ///
 /// - Important: Use value types (structs). State must never contain reference types that mutate externally.
-public protocol TrapezioState: Equatable { }
+public protocol TrapezioState: Equatable {}

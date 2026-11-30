@@ -36,12 +36,20 @@ if [ "${1:-}" = "--format" ]; then
   exit 0
 fi
 
+status=0
+
 echo "==> Running swift format lint --strict"
-swift format lint --strict --recursive --parallel --configuration .swift-format "${TARGETS[@]}"
+if ! swift format lint --strict --recursive --parallel --configuration .swift-format "${TARGETS[@]}"; then
+  status=1
+fi
 
 echo "==> Running swiftlint lint --strict"
 if ! command -v swiftlint >/dev/null 2>&1; then
   echo "error: swiftlint not found. Install with: brew install swiftlint" >&2
   exit 1
 fi
-swiftlint lint --strict --config .swiftlint.yml
+if ! swiftlint lint --strict --config .swiftlint.yml; then
+  status=1
+fi
+
+exit "$status"

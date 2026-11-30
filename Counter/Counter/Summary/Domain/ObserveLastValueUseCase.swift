@@ -21,12 +21,12 @@ import Strata
 /// Standard StrataSubjectInteractor implementation for observing values.
 public class ObserveLastValueUseCase: StrataSubjectInteractor<Void, Int?> {
     private let repository: SummaryRepository
-    
+
     public init(repository: SummaryRepository) {
         self.repository = repository
         super.init()
     }
-    
+
     public override func createObservable(params: Void) -> AsyncStream<Int?> {
         return repository.observeLastValue()
     }

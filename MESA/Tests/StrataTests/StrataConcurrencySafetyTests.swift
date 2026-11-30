@@ -113,8 +113,8 @@ struct StrataSubjectInteractorBroadcastTests {
         let stream = interactor!.stream
 
         let collector = Task { () -> Bool in
-            for await _ in stream { }
-            return true   // only reachable once the stream finishes
+            for await _ in stream {}
+            return true // only reachable once the stream finishes
         }
 
         interactor = nil

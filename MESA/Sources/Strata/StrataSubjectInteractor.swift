@@ -125,9 +125,10 @@ open class StrataSubjectInteractor<P: Sendable, T: Sendable>: @unchecked Sendabl
                             let deduplicate = self.distinctValues
                             let shouldEmit = self._value.withLock { state -> Bool in
                                 if deduplicate,
-                                   state.hasEmitted,
-                                   let previous = state.value,
-                                   Self.areEqual(previous, output) {
+                                    state.hasEmitted,
+                                    let previous = state.value,
+                                    Self.areEqual(previous, output)
+                                {
                                     return false
                                 }
                                 state.value = output

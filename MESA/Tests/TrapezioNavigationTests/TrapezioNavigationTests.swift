@@ -151,10 +151,10 @@ struct TrapezioStackNavigatorTests {
     @Test("dismissTo finds last occurrence when duplicates exist")
     @MainActor func dismissToLastOccurrence() {
         let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
-        nav.goTo(FakeScreenB())       // index 0
-        nav.goTo(FakeScreenC(id: 1))  // index 1
-        nav.goTo(FakeScreenB())       // index 2
-        nav.goTo(FakeScreenC(id: 2))  // index 3
+        nav.goTo(FakeScreenB()) // index 0
+        nav.goTo(FakeScreenC(id: 1)) // index 1
+        nav.goTo(FakeScreenB()) // index 2
+        nav.goTo(FakeScreenC(id: 2)) // index 3
 
         nav.dismissTo(FakeScreenB())
 
@@ -189,9 +189,9 @@ struct TrapezioStackNavigatorTests {
     @MainActor func interopHandler() {
         enum TestEvent: TrapezioInteropEvent { case test }
         var received = false
-        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: { _ in
+        let nav = TrapezioStackNavigator(root: FakeScreenA()) { _ in
             received = true
-        })
+        }
 
         nav.interop.send(TestEvent.test)
 
@@ -286,13 +286,13 @@ struct TrapezioStackNavigatorTests {
     @Test("two visits to the same screen type have isolated result scopes")
     @MainActor func duplicateScreenVisitsIsolateResults() {
         let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
-        nav.goTo(FakeScreenB())         // visit 1
+        nav.goTo(FakeScreenB()) // visit 1
         nav.goTo(FakeScreenC(id: 1))
         nav.popWithResult(key: "item", result: FakeNavigationResult(value: "for-visit-1"))
 
         // Push a second visit to FakeScreenB without visit 1 consuming yet.
         nav.goTo(FakeScreenC(id: 2))
-        nav.goTo(FakeScreenB())         // visit 2
+        nav.goTo(FakeScreenB()) // visit 2
 
         // Visit 2 must not see visit 1's result.
         #expect(nav.consumeResult(forKey: "item") == nil)
@@ -331,7 +331,8 @@ struct TrapezioStackNavigatorTests {
         nav.dismissTo(FakeScreenB())
 
         #expect(nav.consumeResult(forKey: "for_c2") == nil)
-        #expect(nav.consumeResult(forKey: "for_b", as: FakeNavigationResult.self) == FakeNavigationResult(value: "keep"))
+        let kept = nav.consumeResult(forKey: "for_b", as: FakeNavigationResult.self)
+        #expect(kept == FakeNavigationResult(value: "keep"))
     }
 
     @Test("consumeResult with type returns typed result")

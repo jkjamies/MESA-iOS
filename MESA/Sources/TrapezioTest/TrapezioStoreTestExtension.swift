@@ -31,9 +31,9 @@ import Trapezio
 ///     assert(state.count == 1)
 /// }
 /// ```
-public extension TrapezioStore {
+extension TrapezioStore {
     /// Provides the current state for assertions after processing events.
-    func test(validate: (State) -> Void) {
+    public func test(validate: (State) -> Void) {
         validate(self.state)
     }
 
@@ -57,7 +57,7 @@ public extension TrapezioStore {
     ///   - validate: Assertion block receiving the settled state.
     /// - Returns: `true` if `predicate` held before the deadline, `false` if it timed out.
     @discardableResult
-    func awaitState(
+    public func awaitState(
         timeout: TimeInterval = 2.0,
         until predicate: @escaping (State) -> Bool,
         validate: @escaping (State) -> Void
