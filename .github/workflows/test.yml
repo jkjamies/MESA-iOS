@@ -20,7 +20,7 @@ jobs:
     name: Library (SPM)
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Run Package Tests
@@ -38,7 +38,7 @@ jobs:
         deployment_target: [ "17.0" ]
         scheme: [ Trapezio, TrapezioNavigation, Strata, TrapezioTest ]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Build ${{ matrix.scheme }} for iOS
@@ -54,7 +54,7 @@ jobs:
     name: iOS App (Sample)
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Run App Tests
@@ -68,7 +68,7 @@ jobs:
     name: Agent instructions in sync
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Verify mirrors match AGENTS.md

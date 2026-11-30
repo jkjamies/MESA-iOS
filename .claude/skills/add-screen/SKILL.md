@@ -138,9 +138,12 @@ import SwiftUI
 import Trapezio
 import TrapezioNavigation
 
-struct <ScreenName>Factory {
-    @MainActor
-    static func make(screen: <ScreenName>Screen, navigator: (any TrapezioNavigator)?, interop: (any TrapezioInterop)?) -> some View {
+struct <ScreenName>Factory: TrapezioScreenFactory {
+    func make(
+        screen: <ScreenName>Screen,
+        navigator: any TrapezioNavigator,
+        interop: any TrapezioInterop
+    ) -> some View {
         TrapezioContainer(
             makeStore: {
                 // Assemble the ENTIRE graph inside the autoclosure. Anything built in the
@@ -173,11 +176,10 @@ TrapezioContainer(
 
 ## Step 5: Register in Navigation
 
-Add the screen to the `ContentView` builder closure:
+Register the factory in the app's `TrapezioRegistry` (passed to `TrapezioNavigationHost(root:registry:onInterop:)`):
 
 ```swift
-case let <name> as <ScreenName>Screen:
-    <ScreenName>Factory.make(screen: <name>, navigator: navigator, interop: interop)
+$0.register(<ScreenName>Factory())
 ```
 
 ---

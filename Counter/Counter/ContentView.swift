@@ -19,37 +19,34 @@ import Trapezio
 import TrapezioNavigation
 
 struct ContentView: View {
+    private static let registry = TrapezioRegistry {
+        $0.register(CounterFactory())
+        $0.register(SummaryFactory())
+    }
+
     var body: some View {
-        TrapezioNavigationHost(root: CounterScreen(initialValue: 0), onInterop: { event in
-            // Handle interop events at the app root
-            if let appEvent = event as? AppInterop {
-                switch appEvent {
-                case .showAlert(let message):
-                    print("App Interop: Alert requested - \(message)")
+        TrapezioNavigationHost(
+            root: CounterScreen(initialValue: 0),
+            registry: Self.registry,
+            onInterop: { event in
+                // Handle interop events at the app root
+                if let appEvent = event as? AppInterop {
+                    switch appEvent {
+                    case .showAlert(let message):
+                        print("App Interop: Alert requested - \(message)")
+                    }
                 }
             }
-        }) { screen, navigator, interop in
-            switch screen {
-            case let counter as CounterScreen:
-                CounterFactory.make(screen: counter, navigator: navigator, interop: interop)
-            case let summary as SummaryScreen:
-                SummaryFactory.make(screen: summary, navigator: navigator)
-            default:
-                EmptyView()
-            }
-        }
+        )
     }
 }
 
 #Preview {
-    TrapezioNavigationHost(root: CounterScreen(initialValue: 99)) { screen, navigator, interop in
-        switch screen {
-        case let counter as CounterScreen:
-            CounterFactory.make(screen: counter, navigator: navigator, interop: interop)
-        case let summary as SummaryScreen:
-            SummaryFactory.make(screen: summary, navigator: navigator)
-        default:
-            EmptyView()
+    TrapezioNavigationHost(
+        root: CounterScreen(initialValue: 99),
+        registry: TrapezioRegistry {
+            $0.register(CounterFactory())
+            $0.register(SummaryFactory())
         }
-    }
+    )
 }

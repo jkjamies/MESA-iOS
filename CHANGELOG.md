@@ -19,12 +19,21 @@ changes ship in minor releases.
   work takes a snapshot via `launch(snapshot:work:reduce:)`.
 - **`StrataException` refines `LocalizedError`.** Existing conformers need no changes.
 - **`TrapezioInterop` is `@MainActor`,** matching `TrapezioNavigator`.
-- **`goTo` ignores a screen already on top of the stack.**
+- **`TrapezioMessage(_ error: Error)` is removed.** Supply an explicit user-facing `message: String`
+  and pass any originating failure as `cause: (any Error)?` (carried for logging, never rendered).
+- **`goTo` ignores a screen already on top of the stack (including at root).**
+- **Navigation results are scoped per backstack entry** rather than globally per stack, and
+  `popWithResult` at root is a no-op so results cannot be stranded or leak across entries.
 
 See [Migrating to 0.3.0](Readme.md#-migrating-to-030) for the full upgrade path.
 
 ### Added
 
+- `TrapezioRegistry` and `TrapezioScreenFactory` for type-safe screen-to-factory resolution in
+  `TrapezioNavigationHost(root:registry:onInterop:)`.
+- `StrataInteractor` ambient loading delay (`ambientLoadingDelay`, anchored timer,
+  `StrataUserInitiatedParams`, `userInitiated:`) and overridable per-interactor `defaultTimeout`.
+- `StrataSubjectInteractor.stop()`, `isActive`, and overridable `distinctValues`.
 - `TrapezioTaskBag` — a cancellation scope owned by every store. Work started through the store's
   `launch` / `launchMain` / `collect` is cancelled when the store deallocates; completed tasks
   prune themselves.
@@ -34,8 +43,9 @@ See [Migrating to 0.3.0](Readme.md#-migrating-to-030) for the full upgrade path.
 - `TrapezioStore.launch(snapshot:work:reduce:)` for feeding current state into detached work.
 - `AGENTS.md` as the canonical agent instructions, with `scripts/sync-agent-docs.sh` and a
   `.githooks/pre-commit` hook keeping the four mirrors honest.
-- `SECURITY.md`, this changelog, and `CONTRIBUTING.md`.
-- CI builds every library against the declared iOS minimum, and attaches XCFrameworks on release.
+- `SECURITY.md`, this changelog, `CONTRIBUTING.md`, and `.github/dependabot.yml`.
+- CI builds every library against the declared iOS minimum, uses `actions/checkout@v7`, and
+  attaches XCFrameworks on release.
 - Hosted tests (`UIHostingController` in a real window) proving SwiftUI retains the container's
   store across re-renders, and that `onFirstAppear` fires once per view identity.
 - End-to-end UI tests covering navigation, messages, persistence, and the detached-work round
@@ -59,6 +69,9 @@ See [Migrating to 0.3.0](Readme.md#-migrating-to-030) for the full upgrade path.
   subject streams all finish now.
 - **`StrataException.message` was lost** when a value was typed as `any Error` — Foundation's
   `localizedDescription` won the static lookup.
+- **Navigation result leaks and root edge cases.** Unconsumed results belonging to a popped entry
+  (including native swipe-back) are discarded automatically; `popWithResult` at root no longer
+  strands results; `goTo` at root ignores pushing the root screen onto itself.
 - **Sample app:** a fresh `ModelContext` per view evaluation, unbounded observer growth in the
   repository actor, `createObservable` called directly instead of `callAsFunction` + `.stream`,
   a hardcoded light-mode background, and `fatalError` on a failed SwiftData migration.
@@ -70,6 +83,8 @@ See [Migrating to 0.3.0](Readme.md#-migrating-to-030) for the full upgrade path.
 
 ### Security
 
+- Raw `Error.localizedDescription` is no longer piped to UI by `TrapezioMessage`; callers must
+  provide an explicit user-facing string and attach the error as `cause`.
 - Release workflow passes `VERSION` and the release tag through the environment rather than
   interpolating them into shell bodies.
 - Least-privilege `permissions:` and `persist-credentials: false` on all workflows.
