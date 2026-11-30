@@ -59,9 +59,25 @@ jobs:
           persist-credentials: false
       - name: Run App Tests
         run: |
+          set -euo pipefail
+          SIM_ID=$(xcrun simctl list devices available -j | jq -r '
+            .devices
+            | to_entries
+            | map(select(.key | contains("SimRuntime.iOS")))
+            | sort_by(.key) | reverse
+            | .[].value[]
+            | select(.isAvailable == true and (.name | startswith("iPhone")))
+            | .udid' | head -n 1)
+          if [ -z "$SIM_ID" ]; then
+            echo "No available iPhone simulator found; runtimes and devices:"
+            xcrun simctl list runtimes
+            xcrun simctl list devices
+            exit 1
+          fi
+          echo "Using simulator UDID: $SIM_ID"
           xcodebuild test \
             -scheme Counter \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2' \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
             -quiet
 
   check-instructions:

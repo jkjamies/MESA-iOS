@@ -99,24 +99,29 @@ public struct TrapezioRegistry {
     private let onMissingScreen: FallbackBuilder?
 
     /// Creates an empty registry.
-    ///
-    /// - Parameter onMissingScreen: Optional fallback view builder invoked when a screen type
-    ///   has no registered factory.
-    public init(onMissingScreen: FallbackBuilder? = nil) {
-        self.onMissingScreen = onMissingScreen
+    public init() {
+        self.onMissingScreen = nil
     }
 
     /// Creates and configures a registry in a single expression.
     ///
-    /// - Parameters:
-    ///   - onMissingScreen: Optional fallback view builder for unregistered screens.
-    ///   - configure: Closure registering screen factories on the new registry.
-    public init(
-        onMissingScreen: FallbackBuilder? = nil,
-        configure: (inout TrapezioRegistry) -> Void
-    ) {
-        self.init(onMissingScreen: onMissingScreen)
+    /// - Parameter configure: Closure registering screen factories on the new registry.
+    public init(_ configure: (inout TrapezioRegistry) -> Void) {
+        self.onMissingScreen = nil
         configure(&self)
+    }
+
+    /// Creates a registry with a fallback for unregistered screens and optional configuration.
+    ///
+    /// - Parameters:
+    ///   - onMissingScreen: Fallback view builder invoked when a screen type has no registered factory.
+    ///   - configure: Optional closure registering screen factories on the new registry.
+    public init(
+        onMissingScreen: @escaping FallbackBuilder,
+        configure: ((inout TrapezioRegistry) -> Void)? = nil
+    ) {
+        self.onMissingScreen = onMissingScreen
+        configure?(&self)
     }
 
     /// Registers a closure factory for a concrete ``TrapezioScreen`` type.
