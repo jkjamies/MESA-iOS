@@ -78,6 +78,7 @@ jobs:
           xcodebuild test \
             -scheme Counter \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -parallel-testing-enabled NO \
             -quiet
 
   check-instructions:
