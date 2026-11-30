@@ -19,7 +19,7 @@ import Strata
 
 /// Use Case to observe the last saved value.
 /// Standard StrataSubjectInteractor implementation for observing values.
-public class ObserveLastValueUseCase: StrataSubjectInteractor<Void, Int?> {
+public class ObserveLastValueUseCase: StrataSubjectInteractor<Void, Int?>, @unchecked Sendable {
     private let repository: SummaryRepository
 
     public init(repository: SummaryRepository) {

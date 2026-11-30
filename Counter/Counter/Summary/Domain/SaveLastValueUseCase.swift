@@ -19,7 +19,7 @@ import Strata
 
 /// Use Case to save the last value.
 /// Extends StrataInteractor with built-in inProgress state.
-public final class SaveLastValueUseCase: StrataInteractor<Int, Void> {
+public final class SaveLastValueUseCase: StrataInteractor<Int, Void>, @unchecked Sendable {
 
     private let repository: SummaryRepository
 
