@@ -23,9 +23,9 @@ struct SummaryScreen: TrapezioScreen {
 
 struct SummaryState: TrapezioState {
     var value: Int
-    var lastSavedValue: Int? = nil
+    var lastSavedValue: Int?
     var isLoading: Bool = false
-    var saveMessage: String? = nil
+    var saveMessage: String?
 }
 
 enum SummaryEvent: TrapezioEvent {

@@ -115,9 +115,13 @@ flowchart LR
 | Package tests | `cd MESA && swift test --parallel` |
 | Sample app | `xcodebuild build -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'` |
 | Sample app tests | `xcodebuild test -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'` |
+| Lint (`swift-format` + `SwiftLint`) | `scripts/lint.sh` |
+| Format (`swift-format`) | `scripts/lint.sh --format` |
+| Agent docs in sync | `scripts/sync-agent-docs.sh --check` |
 
 `swift test` compiles for macOS only. CI additionally builds every library for
-`generic/platform=iOS` to verify the declared iOS minimum.
+`generic/platform=iOS` to verify the declared iOS minimum, and enforces `scripts/lint.sh`
+(`.swift-format` + `.swiftlint.yml`).
 
 ---
 

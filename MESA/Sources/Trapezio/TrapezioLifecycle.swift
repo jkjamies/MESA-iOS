@@ -53,8 +53,8 @@ public protocol TrapezioLifecycle {
     func onDisappear()
 }
 
-public extension TrapezioLifecycle {
-    func onFirstAppear() { }
-    func onAppear() { }
-    func onDisappear() { }
+extension TrapezioLifecycle {
+    public func onFirstAppear() {}
+    public func onAppear() {}
+    public func onDisappear() {}
 }

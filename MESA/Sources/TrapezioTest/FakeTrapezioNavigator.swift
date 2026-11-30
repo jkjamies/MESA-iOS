@@ -52,10 +52,11 @@ public final class FakeTrapezioNavigator: TrapezioNavigator {
     public let eventStream: AsyncStream<NavigationEvent>
 
     public init() {
-        var captured: AsyncStream<NavigationEvent>.Continuation!
-        eventStream = AsyncStream<NavigationEvent>(bufferingPolicy: .bufferingNewest(256)) { cont in
-            captured = cont
-        }
+        let (stream, captured) = AsyncStream.makeStream(
+            of: NavigationEvent.self,
+            bufferingPolicy: .bufferingNewest(256)
+        )
+        eventStream = stream
         continuation = captured
     }
 

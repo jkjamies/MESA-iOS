@@ -76,7 +76,7 @@ final class FakeNavigator: TrapezioNavigator {
     func goTo(_ screen: any TrapezioScreen) { navigatedScreens.append(screen) }
     func dismiss() { dismissCount += 1 }
     func dismissToRoot() { results.removeAll() }
-    func dismissTo(_ screen: any TrapezioScreen) { }
+    func dismissTo(_ screen: any TrapezioScreen) {}
 
     func popWithResult<R: TrapezioNavigationResult>(key: String, result: R) {
         results[key] = result

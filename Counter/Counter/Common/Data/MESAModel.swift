@@ -21,7 +21,7 @@ import Foundation
 public final class MESAModel {
     public var lastSavedValue: Int
     public var timestamp: Date
-    
+
     public init(lastSavedValue: Int, timestamp: Date = Date()) {
         self.lastSavedValue = lastSavedValue
         self.timestamp = timestamp

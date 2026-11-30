@@ -37,7 +37,7 @@ struct SummaryUI: TrapezioUI {
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
-            
+
             if let message = state.saveMessage {
                 VStack(spacing: 8) {
                     Text(message)
@@ -71,7 +71,6 @@ struct SummaryUI: TrapezioUI {
                 }
                 .accessibilityIdentifier("backButton")
                 .buttonStyle(.bordered)
-
 
                 Button("Print Current Value") {
                     onEvent(.printValue)

@@ -113,6 +113,7 @@ Present findings with checkboxes as you go:
 
 ### License & Docs
 - [ ] All new source files have the Apache 2.0 license header with correct year
+- [ ] Code passes `scripts/lint.sh` (`swift format lint --strict` and `swiftlint lint --strict`)
 - [ ] If `AGENTS.md` was edited, `scripts/sync-agent-docs.sh` was run so all four mirrors match
 - [ ] If public library API changed, affected `.claude/skills/` were updated in the same PR
 

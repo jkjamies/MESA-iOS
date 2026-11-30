@@ -24,22 +24,20 @@ struct CounterUI: TrapezioUI {
             Text("\(state.count)")
                 .font(.system(size: 60, weight: .bold, design: .monospaced))
                 .accessibilityIdentifier("countLabel")
-            
+
             HStack(spacing: 20) {
                 Button("-") { onEvent(.decrement) }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("decrementButton")
-                
+
                 Button("÷2") { onEvent(.divideByTwo) }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("divideButton")
-                
+
                 Button("+") { onEvent(.increment) }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("incrementButton")
             }
-
-
 
             HStack {
                 Button("Help") { onEvent(.requestHelp) }
@@ -51,7 +49,7 @@ struct CounterUI: TrapezioUI {
                     .foregroundColor(.red)
                     .accessibilityIdentifier("errorButton")
             }
-            
+
             Divider().padding(.horizontal)
 
             Button("Go To Summary") {

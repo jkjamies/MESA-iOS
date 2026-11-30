@@ -19,16 +19,16 @@ import Strata
 
 /// Use Case to save the last value.
 /// Extends StrataInteractor with built-in inProgress state.
-public final class SaveLastValueUseCase: StrataInteractor<Int, Void> {
-    
+public final class SaveLastValueUseCase: StrataInteractor<Int, Void>, @unchecked Sendable {
+
     private let repository: SummaryRepository
-    
+
     public init(repository: SummaryRepository) {
         self.repository = repository
         super.init()
     }
-    
-    public override func doWork(params: Int) async -> StrataResult<Void> {
+
+    override public func doWork(params: Int) async -> StrataResult<Void> {
         return await executeCatching(params: params) { val in
             try await repository.saveValue(val)
         }

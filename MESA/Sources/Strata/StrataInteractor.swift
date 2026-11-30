@@ -103,15 +103,11 @@ open class StrataInteractor<P: Sendable, T: Sendable>: @unchecked Sendable {
     // MARK: - Initialization
 
     public init() {
-        var builder: AsyncStream<Bool>.Continuation!
-        // The build closure is non-escaping and runs synchronously, so `builder` is set
-        // before the initializer returns.
-        inProgressStream = AsyncStream<Bool>(bufferingPolicy: .bufferingNewest(1)) { continuation in
-            builder = continuation
-        }
-        // Bind to a `let` before touching the lock: `withLock` takes a `@Sendable` closure, and
-        // Swift 6 rejects capturing a mutable local in one.
-        let continuation = builder!
+        let (stream, continuation) = AsyncStream.makeStream(
+            of: Bool.self,
+            bufferingPolicy: .bufferingNewest(1)
+        )
+        inProgressStream = stream
         progress.withLock { $0.continuation = continuation }
         continuation.yield(false)
     }
@@ -119,7 +115,8 @@ open class StrataInteractor<P: Sendable, T: Sendable>: @unchecked Sendable {
     deinit {
         // Cancel any pending ambient delay timer and finish the stream so consumers terminate
         // instead of parking forever.
-        let (timer, continuation) = progress.withLock { state -> (Task<Void, Never>?, AsyncStream<Bool>.Continuation?) in
+        let (timer, continuation) = progress.withLock {
+            state -> (Task<Void, Never>?, AsyncStream<Bool>.Continuation?) in
             let timer = state.ambientTimer
             state.ambientTimer = nil
             state.ambientTimerToken = nil
@@ -139,7 +136,8 @@ open class StrataInteractor<P: Sendable, T: Sendable>: @unchecked Sendable {
     ///   ``ambientLoadingDelay`` elapses.
     private func beginWork(userInitiated: Bool) {
         if userInitiated {
-            let (timerToCancel, continuationToYield) = progress.withLock { state -> (Task<Void, Never>?, AsyncStream<Bool>.Continuation?) in
+            let (timerToCancel, continuationToYield) = progress.withLock {
+                state -> (Task<Void, Never>?, AsyncStream<Bool>.Continuation?) in
                 state.userCount += 1
                 let timer = state.ambientTimer
                 state.ambientTimer = nil
@@ -188,8 +186,9 @@ open class StrataInteractor<P: Sendable, T: Sendable>: @unchecked Sendable {
                 guard let self else { return }
                 let continuation = self.progress.withLock { state -> AsyncStream<Bool>.Continuation? in
                     guard state.ambientTimerToken == token,
-                          state.ambientCount > 0,
-                          !state.reportedInProgress else {
+                        state.ambientCount > 0,
+                        !state.reportedInProgress
+                    else {
                         return nil
                     }
                     state.ambientTimer = nil
@@ -214,7 +213,8 @@ open class StrataInteractor<P: Sendable, T: Sendable>: @unchecked Sendable {
 
     /// Decrements the active count, publishing `false` once all in-flight calls finish.
     private func endWork(userInitiated: Bool) {
-        let (timerToCancel, continuationToYield) = progress.withLock { state -> (Task<Void, Never>?, AsyncStream<Bool>.Continuation?) in
+        let (timerToCancel, continuationToYield) = progress.withLock {
+            state -> (Task<Void, Never>?, AsyncStream<Bool>.Continuation?) in
             if userInitiated {
                 state.userCount = max(0, state.userCount - 1)
             } else {

@@ -84,7 +84,7 @@ public struct TrapezioContainer<Store: AnyObject, Content: View>: View {
     }
 }
 
-public extension TrapezioContainer {
+extension TrapezioContainer {
     /// Convenience initializer for the common Trapezio pattern: `TrapezioStore + TrapezioUI`.
     ///
     /// - Note: `Store` is the erased `TrapezioStore` base class here, so subclass-specific API
@@ -98,7 +98,7 @@ public extension TrapezioContainer {
     ///       store.render(with: CounterUI())        // `store` is a CounterStore
     ///   }
     ///   ```
-    init<S: TrapezioScreen, State: TrapezioState, Event: TrapezioEvent, UI: TrapezioUI>(
+    public init<S: TrapezioScreen, State: TrapezioState, Event: TrapezioEvent, UI: TrapezioUI>(
         makeStore: @escaping @autoclosure () -> TrapezioStore<S, State, Event>,
         ui: UI
     ) where Store == TrapezioStore<S, State, Event>, Content == AnyView, UI.State == State, UI.Event == Event {

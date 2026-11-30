@@ -23,14 +23,14 @@ import Foundation
 public enum StrataResult<T>: Sendable where T: Sendable {
     case success(T)
     case failure(any StrataException)
-    
+
     public func getOrNull() -> T? {
         switch self {
         case .success(let data): return data
         case .failure: return nil
         }
     }
-    
+
     @discardableResult
     public func onSuccess(_ action: (T) -> Void) -> StrataResult<T> {
         if case .success(let data) = self {
@@ -38,7 +38,7 @@ public enum StrataResult<T>: Sendable where T: Sendable {
         }
         return self
     }
-    
+
     @discardableResult
     public func onFailure(_ action: (any StrataException) -> Void) -> StrataResult<T> {
         if case .failure(let error) = self {

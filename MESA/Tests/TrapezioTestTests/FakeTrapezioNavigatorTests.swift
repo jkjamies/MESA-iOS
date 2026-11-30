@@ -140,10 +140,11 @@ struct FakeTrapezioNavigatorTests {
             if collected.count == 2 { break }
         }
 
-        #expect(collected == [
+        let expected: [NavigationEvent] = [
             .navigate(screen: AnyHashable(TestScreen(name: "A"))),
-            .dismiss
-        ])
+            .dismiss,
+        ]
+        #expect(collected == expected)
     }
 
     @Test("clearResults removes all results without clearing events")

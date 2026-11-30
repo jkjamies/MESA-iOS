@@ -30,9 +30,7 @@ public final class PersistenceService {
     public let isEphemeral: Bool
 
     private init() {
-        let schema = Schema([
-            MESAModel.self,
-        ])
+        let schema = Schema([MESAModel.self])
         // Application Support is not guaranteed to exist on iOS, and SwiftData will not create
         // intermediate directories for an explicit store URL — without this the container fails
         // to open and we silently fall back to in-memory.
@@ -51,6 +49,7 @@ public final class PersistenceService {
             // A failed migration, a corrupt store, or a full disk should not take the app down
             // with it. Degrade to in-memory so the user can keep working, and record that we did.
             logger.error("Falling back to an in-memory store: \(error.localizedDescription)")
+            // swiftlint:disable:next force_try
             container = try! ModelContainer(
                 for: schema,
                 configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)]

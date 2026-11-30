@@ -53,8 +53,9 @@ final class SummaryStoreTests: XCTestCase {
 
     func test_save_writesThroughToRepository() async throws {
         store.handle(event: .save)
-        try await Task.sleep(nanoseconds: 100_000_000) // detached launch + main-actor reduce
+        let settled = await waitUntil { self.store.state.saveMessage != nil }
 
+        XCTAssertTrue(settled, "Expected saveMessage to be set before timeout")
         XCTAssertEqual(repository.saved, [42])
         XCTAssertEqual(store.state.saveMessage, "Value saved successfully.")
     }
@@ -63,15 +64,17 @@ final class SummaryStoreTests: XCTestCase {
         repository.shouldFail = true
 
         store.handle(event: .save)
-        try await Task.sleep(nanoseconds: 100_000_000)
+        let settled = await waitUntil { self.store.state.saveMessage != nil }
 
+        XCTAssertTrue(settled, "Expected failure saveMessage to be set before timeout")
         XCTAssertTrue(repository.saved.isEmpty)
         XCTAssertEqual(store.state.saveMessage?.hasPrefix("Failed to save:"), true)
     }
 
     func test_dismissMessage_clearsSaveMessage() async throws {
         store.handle(event: .save)
-        try await Task.sleep(nanoseconds: 100_000_000)
+        let settled = await waitUntil { self.store.state.saveMessage != nil }
+        XCTAssertTrue(settled, "Expected saveMessage to be set before timeout")
         XCTAssertNotNil(store.state.saveMessage)
 
         store.handle(event: .dismissMessage)
@@ -91,8 +94,9 @@ final class SummaryStoreTests: XCTestCase {
         try await Task.sleep(nanoseconds: 50_000_000) // let the collect task subscribe
 
         repository.emit(7)
-        try await Task.sleep(nanoseconds: 100_000_000)
+        let settled = await waitUntil { self.store.state.lastSavedValue == 7 }
 
+        XCTAssertTrue(settled, "Expected lastSavedValue to update before timeout")
         XCTAssertEqual(store.state.lastSavedValue, 7)
     }
 
@@ -102,5 +106,13 @@ final class SummaryStoreTests: XCTestCase {
         try await Task.sleep(nanoseconds: 50_000_000)
 
         XCTAssertNil(store.state.lastSavedValue)
+    }
+
+    private func waitUntil(timeout: TimeInterval = 2.0, _ condition: () -> Bool) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() && Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return condition()
     }
 }

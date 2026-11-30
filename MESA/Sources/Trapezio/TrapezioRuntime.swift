@@ -26,9 +26,11 @@ import SwiftUI
 /// inside this declaration.
 @MainActor
 internal struct TrapezioRuntime<ScreenType, StateType, EventType, Store, UI>: View
-where ScreenType: TrapezioScreen, StateType: TrapezioState, EventType: TrapezioEvent,
-      Store: TrapezioStore<ScreenType, StateType, EventType>, UI: TrapezioUI,
-      UI.State == StateType, UI.Event == EventType {
+where
+    ScreenType: TrapezioScreen, StateType: TrapezioState, EventType: TrapezioEvent,
+    Store: TrapezioStore<ScreenType, StateType, EventType>, UI: TrapezioUI,
+    UI.State == StateType, UI.Event == EventType
+{
 
     private let presenter: Store
     private let ui: UI

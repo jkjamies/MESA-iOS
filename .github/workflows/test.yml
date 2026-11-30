@@ -91,3 +91,18 @@ jobs:
       - name: Verify mirrors match AGENTS.md
         # Same script the pre-commit hook runs, so local and CI cannot disagree.
         run: scripts/sync-agent-docs.sh --check
+
+  lint:
+    name: Lint (swift-format & SwiftLint)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Ensure SwiftLint is installed
+        run: |
+          if ! command -v swiftlint >/dev/null 2>&1; then
+            brew install swiftlint
+          fi
+      - name: Run swift-format lint and SwiftLint
+        run: scripts/lint.sh

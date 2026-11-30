@@ -42,10 +42,16 @@ public struct TrapezioNavigationHost: View {
     public init<Content: View>(
         root: any TrapezioScreen,
         onInterop: InteropHandler? = nil,
-        @ViewBuilder builder: @escaping @MainActor (_ screen: any TrapezioScreen, _ navigator: any TrapezioNavigator, _ interop: any TrapezioInterop) -> Content
+        @ViewBuilder builder:
+            @escaping @MainActor (
+                _ screen: any TrapezioScreen,
+                _ navigator: any TrapezioNavigator,
+                _ interop: any TrapezioInterop
+            ) -> Content
     ) {
         _navigator = State(wrappedValue: TrapezioStackNavigator(root: root, onInterop: onInterop))
-        self.builder = { (screen: any TrapezioScreen, navigator: any TrapezioNavigator, interop: any TrapezioInterop) -> AnyView in
+        self.builder = {
+            (screen: any TrapezioScreen, navigator: any TrapezioNavigator, interop: any TrapezioInterop) -> AnyView in
             AnyView(builder(screen, navigator, interop))
         }
     }
@@ -179,14 +185,14 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
         // Use AnyHashable for proper Equatable comparison (hashValue alone risks collisions).
         let target = AnyHashable(screen)
         if let index = path.lastIndex(where: { AnyHashable($0.base) == target }) {
-             // Keep everything up to (and including) the target index.
-             let newPath = Array(path.prefix(through: index))
+            // Keep everything up to (and including) the target index.
+            let newPath = Array(path.prefix(through: index))
 
-             if newPath.count < path.count {
-                 path = newPath
-             }
+            if newPath.count < path.count {
+                path = newPath
+            }
         } else if AnyHashable(rootEntry.base) == target {
-             path.removeAll()
+            path.removeAll()
         } else {
             // Dynamic descriptions default to `.private` in OSLog, keeping route parameters redacted.
             logger.warning("dismissTo(\(String(describing: screen))) failed — screen not found in stack.")
@@ -207,7 +213,8 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
 
     internal func consumeResult(forKey key: String) -> (any TrapezioNavigationResult)? {
         guard var forEntry = resultsByEntry[currentEntryId],
-              let raw = forEntry.removeValue(forKey: key) else { return nil }
+            let raw = forEntry.removeValue(forKey: key)
+        else { return nil }
         if forEntry.isEmpty {
             resultsByEntry.removeValue(forKey: currentEntryId)
         } else {
@@ -218,7 +225,8 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
 
     internal func consumeResult<R: TrapezioNavigationResult>(forKey key: String, as type: R.Type) -> R? {
         guard var forEntry = resultsByEntry[currentEntryId],
-              let raw = forEntry.removeValue(forKey: key) else { return nil }
+            let raw = forEntry.removeValue(forKey: key)
+        else { return nil }
         if let typed = raw as? R {
             if forEntry.isEmpty {
                 resultsByEntry.removeValue(forKey: currentEntryId)
@@ -229,7 +237,9 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
         }
         // Type mismatch — leave the stored entry untouched so a call with the right type succeeds.
         // Dynamic descriptions default to `.private` in OSLog.
-        logger.warning("consumeResult(forKey: \(key)) type mismatch: expected \(String(describing: R.self)), got \(String(describing: Swift.type(of: raw)))")
+        let expectedType = String(describing: R.self)
+        let actualType = String(describing: Swift.type(of: raw))
+        logger.warning("consumeResult(forKey: \(key)) type mismatch: expected \(expectedType), got \(actualType)")
         return nil
     }
 
