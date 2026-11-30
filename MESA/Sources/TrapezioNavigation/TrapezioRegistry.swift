@@ -96,32 +96,24 @@ public struct TrapezioRegistry {
     ) -> AnyView
 
     private var factories: [ObjectIdentifier: ErasedFactory] = [:]
-    private let onMissingScreen: FallbackBuilder?
+    private var missingScreenHandler: FallbackBuilder?
 
     /// Creates an empty registry.
     public init() {
-        self.onMissingScreen = nil
+        self.missingScreenHandler = nil
     }
 
     /// Creates and configures a registry in a single expression.
     ///
     /// - Parameter configure: Closure registering screen factories on the new registry.
     public init(_ configure: (inout TrapezioRegistry) -> Void) {
-        self.onMissingScreen = nil
+        self.missingScreenHandler = nil
         configure(&self)
     }
 
-    /// Creates a registry with a fallback for unregistered screens and optional configuration.
-    ///
-    /// - Parameters:
-    ///   - onMissingScreen: Fallback view builder invoked when a screen type has no registered factory.
-    ///   - configure: Optional closure registering screen factories on the new registry.
-    public init(
-        onMissingScreen: @escaping FallbackBuilder,
-        configure: ((inout TrapezioRegistry) -> Void)? = nil
-    ) {
-        self.onMissingScreen = onMissingScreen
-        configure?(&self)
+    /// Configures a fallback view builder invoked when a screen type has no registered factory.
+    public mutating func onMissingScreen(_ fallback: @escaping FallbackBuilder) {
+        self.missingScreenHandler = fallback
     }
 
     /// Registers a closure factory for a concrete ``TrapezioScreen`` type.
@@ -183,8 +175,8 @@ public struct TrapezioRegistry {
         if let resolved = resolve(screen, navigator: navigator, interop: interop) {
             return resolved
         }
-        if let onMissingScreen {
-            return onMissingScreen(screen, navigator, interop)
+        if let missingScreenHandler {
+            return missingScreenHandler(screen, navigator, interop)
         }
         // Dynamic description defaults to `.private` in OSLog, keeping route parameters redacted.
         registryLogger.fault(

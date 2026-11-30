@@ -402,6 +402,12 @@ private struct FakeScreenAFactory: TrapezioScreenFactory {
     }
 }
 
+@MainActor
+private func probeView(_ label: String, onBuild: () -> Void) -> Text {
+    onBuild()
+    return Text(label)
+}
+
 @Suite("TrapezioRegistry")
 struct TrapezioRegistryTests {
 
@@ -427,8 +433,7 @@ struct TrapezioRegistryTests {
         var capturedId: Int?
         let registry = TrapezioRegistry {
             $0.register(FakeScreenC.self) { screen, _, _ in
-                capturedId = screen.id
-                Text("C-\(screen.id)")
+                probeView("C-\(screen.id)") { capturedId = screen.id }
             }
         }
         let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
@@ -443,12 +448,10 @@ struct TrapezioRegistryTests {
         var tag = ""
         let registry = TrapezioRegistry {
             $0.register(FakeScreenB.self) { _, _, _ in
-                tag = "first"
-                Text("first")
+                probeView("first") { tag = "first" }
             }
             $0.register(FakeScreenB.self) { _, _, _ in
-                tag = "second"
-                Text("second")
+                probeView("second") { tag = "second" }
             }
         }
         let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
@@ -460,10 +463,12 @@ struct TrapezioRegistryTests {
     @Test("unregistered screen returns nil from resolve and invokes onMissingScreen fallback")
     @MainActor func unregisteredScreenUsesFallback() {
         var fallbackInvoked = false
-        let registry = TrapezioRegistry(onMissingScreen: { _, _, _ in
-            fallbackInvoked = true
-            return AnyView(Text("missing"))
-        })
+        let registry = TrapezioRegistry {
+            $0.onMissingScreen { _, _, _ in
+                fallbackInvoked = true
+                return AnyView(Text("missing"))
+            }
+        }
         let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
 
         #expect(registry.resolve(FakeScreenB(), navigator: nav, interop: nav.interop) == nil)
