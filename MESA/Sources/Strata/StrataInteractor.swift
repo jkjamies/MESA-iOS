@@ -103,15 +103,11 @@ open class StrataInteractor<P: Sendable, T: Sendable>: @unchecked Sendable {
     // MARK: - Initialization
 
     public init() {
-        var builder: AsyncStream<Bool>.Continuation!
-        // The build closure is non-escaping and runs synchronously, so `builder` is set
-        // before the initializer returns.
-        inProgressStream = AsyncStream<Bool>(bufferingPolicy: .bufferingNewest(1)) { continuation in
-            builder = continuation
-        }
-        // Bind to a `let` before touching the lock: `withLock` takes a `@Sendable` closure, and
-        // Swift 6 rejects capturing a mutable local in one.
-        let continuation = builder!
+        let (stream, continuation) = AsyncStream.makeStream(
+            of: Bool.self,
+            bufferingPolicy: .bufferingNewest(1)
+        )
+        inProgressStream = stream
         progress.withLock { $0.continuation = continuation }
         continuation.yield(false)
     }

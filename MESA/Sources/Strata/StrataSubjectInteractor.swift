@@ -94,12 +94,12 @@ open class StrataSubjectInteractor<P: Sendable, T: Sendable>: @unchecked Sendabl
     }
 
     public init() {
-        var continuation: AsyncStream<Command>.Continuation!
         // Only the most recent command matters — a new start or stop cancels any previous
         // inner stream anyway — so buffering one keeps an idle interactor bounded.
-        let commands = AsyncStream<Command>(bufferingPolicy: .bufferingNewest(1)) { cont in
-            continuation = cont
-        }
+        let (commands, continuation) = AsyncStream.makeStream(
+            of: Command.self,
+            bufferingPolicy: .bufferingNewest(1)
+        )
         self.commandContinuation = continuation
 
         // Every stored property is initialized, so `self` may now be captured. Weakly: the

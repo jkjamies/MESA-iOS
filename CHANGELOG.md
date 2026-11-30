@@ -33,6 +33,8 @@ See [Migrating to 0.3.0](Readme.md#-migrating-to-030) for the full upgrade path.
   `TrapezioNavigationHost(root:registry:onInterop:)`.
 - `StrataInteractor` ambient loading delay (`ambientLoadingDelay`, anchored timer,
   `StrataUserInitiatedParams`, `userInitiated:`) and overridable per-interactor `defaultTimeout`.
+- Static analysis and formatting gate via `.swift-format` (Apple's Swift 6 `swift format`),
+  `.swiftlint.yml` (SwiftLint), `scripts/lint.sh`, and the `Lint` CI job.
 - `StrataSubjectInteractor.stop()`, `isActive`, and overridable `distinctValues`.
 - `TrapezioTaskBag` — a cancellation scope owned by every store. Work started through the store's
   `launch` / `launchMain` / `collect` is cancelled when the store deallocates; completed tasks

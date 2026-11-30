@@ -1,0 +1,10 @@
+# Test targets may use XCTest/deallocation IUOs and force unwraps for probes.
+disabled_rules:
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - force_try
+  - force_cast
+  - file_length
+  - type_body_length
+  - function_body_length
+  - nesting

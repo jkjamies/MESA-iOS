@@ -51,6 +51,7 @@ public final class PersistenceService {
             // A failed migration, a corrupt store, or a full disk should not take the app down
             // with it. Degrade to in-memory so the user can keep working, and record that we did.
             logger.error("Falling back to an in-memory store: \(error.localizedDescription)")
+            // swiftlint:disable:next force_try
             container = try! ModelContainer(
                 for: schema,
                 configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)]
