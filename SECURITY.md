@@ -41,3 +41,6 @@ Out of scope:
   strings default to `.private` in the unified logging system, so those values are redacted in
   persisted logs. Do not change them to `.public`, and do not substitute `print`, without
   considering what your route parameters contain.
+- `TrapezioMessage` requires an explicit user-facing `message: String` and accepts an optional
+  `cause: (any Error)?` for logging and diagnostics only. Never interpolate raw error descriptions
+  into `message` — exception text can carry URLs, file paths, or other internal details.

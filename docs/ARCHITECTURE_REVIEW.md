@@ -38,7 +38,7 @@ stays in place for it.
 | S4-1 … S4-3 · workflow hardening | Fixed |
 | S4-5, S4-6 · SwiftData template | Fixed — protection class set, in-memory fallback |
 | S4-7 · no `SECURITY.md` | Fixed |
-| S4-8 · no DI story | **Open** — pairs with the deep-link registry |
+| S4-8 · no DI story | Fixed — `TrapezioScreenFactory` + `TrapezioRegistry` + `TrapezioNavigationHost(root:registry:onInterop:)` |
 | S4-9 · no SwiftUI-layer tests | Fixed — unit, hosted, and end-to-end |
 | S4-10, S4-11 · weak test assertions | Fixed |
 | S4-12 · repo furniture | Fixed — CHANGELOG, CONTRIBUTING, pinned language mode, sync script + hook |
@@ -103,8 +103,9 @@ constraint.
 support was **not** widened to watchOS/tvOS/visionOS — that would advertise support nothing
 verifies.
 
-Still open: S2-7 + S4-8 — deep links and the factory registry, one piece of work, deferred by
-request.
+**S4-8** is now resolved via `TrapezioScreenFactory` and `TrapezioRegistry` with
+`TrapezioNavigationHost(root:registry:onInterop:)`. Still open: **S2-7** — deep links and state
+restoration, deferred by request.
 
 > **Nothing on this branch has been compiled.** The review environment has no Swift toolchain, so
 > CI is the first real build. Highest-risk items, in order: the `@Observable` migration (macro

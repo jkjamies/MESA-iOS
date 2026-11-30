@@ -53,6 +53,7 @@ Read each changed file and look for actual problems. Do NOT present an exhaustiv
 - Observation started in `init` instead of `TrapezioLifecycle.onFirstAppear()`
 - Blocking calls on the main thread
 - Leaked tasks or streams
+- Raw error text (`error.localizedDescription` or `String(describing: error)`) piped into `TrapezioMessage(message:)` instead of explicit user-facing copy with optional `cause:`
 
 If no issues are found, say so briefly.
 
@@ -69,10 +70,12 @@ Verify MESA conventions are followed. Present as a concise pass/fail list — on
 - [ ] Dependencies injected via `init`, not globals or singletons
 - [ ] Async work uses the store's `launch`/`collect`, not raw `Task { }` or untracked `strata*` calls
 - [ ] Interactors return `StrataResult` (or use `executeCatching`, which never throws — `CancellationError` becomes `.failure(StrataCancellationException)`)
+- [ ] Transient messages pass explicit user-facing copy to `TrapezioMessage(message:cause:)` (raw errors passed only via `cause:`)
 - [ ] Domain layer has no framework imports (no SwiftUI, SwiftData)
 - [ ] Data layer uses `actor` isolation
 - [ ] Module boundaries respected (presentation doesn't import data layer)
 - [ ] New source files have Apache 2.0 license header
+- [ ] If `AGENTS.md` changed, all four mirrors are synced (`scripts/sync-agent-docs.sh --check`)
 
 Skip items that don't apply to the changed files.
 

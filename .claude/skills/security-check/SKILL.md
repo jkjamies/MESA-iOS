@@ -89,6 +89,7 @@ Read the diff output AND the full content of every changed file. Security issues
 - [ ] Error messages do not leak implementation details (class names, file paths). Note `StrataExecutionException` deliberately captures `underlyingErrorType` and `underlyingErrorDescription` for diagnostics — do not surface those to users
 - [ ] `os.Logger` interpolations of route parameters or user data stay `.private` (the default for dynamic strings); no `print()` substituted for them
 - [ ] `StrataException.message` doesn't contain internal system details exposed to users
+- [ ] `TrapezioMessage(message:cause:)` uses explicit user-facing copy for `message` (never `error.localizedDescription` or `String(describing: error)`); pass raw errors only as `cause:`, which is never rendered
 
 ---
 

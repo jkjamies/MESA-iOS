@@ -23,8 +23,9 @@ Extract:
   - `--observe` → `StrataSubjectInteractor` (stream, exposes `AsyncStream<T>` via `.stream`)
 
 `createObservable(params:)` is the method you **override**, never the one you call. Consumers
-trigger with `callAsFunction(_:)` and read `.stream`; calling `createObservable` directly bypasses
-re-trigger cancellation and the `value` cache. `.stream` broadcasts to every subscriber and does
+trigger with `callAsFunction(_:)`, tear down with `stop()`, inspect with `isActive`, and read
+`.stream`; calling `createObservable` directly bypasses re-trigger cancellation, `stop()`,
+`distinctValues`, and the `value` cache. `.stream` broadcasts to every subscriber and does
 not replay, so subscribe before triggering.
 
 Verify the feature module exists at `<AppTarget>/<FeatureName>/`. If it doesn't exist, **stop and ask the user** whether they intended a different feature name or whether they need to create the feature first with `/add-feature`. Do not proceed until the feature exists.
@@ -68,6 +69,12 @@ public final class <InteractorName>UseCase: StrataInteractor<P, R> {
         super.init()
     }
 
+    // Optional overrides:
+    // public override var defaultTimeout: Duration { .seconds(30) }
+    // public override var ambientLoadingDelay: Duration { .seconds(5) }
+    // Conform `P` to `StrataUserInitiatedParams` (or pass `userInitiated:` to `execute`)
+    // to distinguish immediate user-initiated loading from delayed ambient loads.
+
     public override func doWork(params: P) async -> StrataResult<R> {
         return await executeCatching(params: params) { p in
             try await repository.someMethod(p)
@@ -89,6 +96,9 @@ public class <InteractorName>UseCase: StrataSubjectInteractor<P, T> {
         self.repository = repository
         super.init()
     }
+
+    // Optional override (when `T: Equatable`) to suppress consecutive equal emissions:
+    // public override var distinctValues: Bool { true }
 
     public override func createObservable(params: P) -> AsyncStream<T> {
         return repository.observe()

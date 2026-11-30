@@ -92,13 +92,13 @@ Present findings with checkboxes as you go:
 - [ ] **Dependencies injected:** Via `init`, not globals or singletons
 - [ ] **Factory pattern:** `TrapezioContainer(makeStore:ui:)` wrapping, with the whole dependency graph built **inside** the autoclosure
 - [ ] **Lifecycle:** observation started in `TrapezioLifecycle.onFirstAppear()`, navigation results consumed in `onAppear()` — not in `init`
-- [ ] **Navigation:** `TrapezioNavigator` used correctly; screen registered in `ContentView` builder
-- [ ] **Messages:** Transient UI messages use `TrapezioMessageManager`
+- [ ] **Navigation:** `TrapezioNavigator` used correctly; screen registered in `TrapezioRegistry` (via `TrapezioScreenFactory` or closure)
+- [ ] **Messages:** Transient UI messages use `TrapezioMessageManager` with explicit user-facing copy in `TrapezioMessage(message:cause:)` (raw errors passed only as `cause:`, never rendered)
 
 ### Strata Conventions
 - [ ] Interactors return `StrataResult`, not raw exceptions
-- [ ] `StrataInteractor` overrides `doWork(params:)`, calls via `execute(params:)`
-- [ ] `StrataSubjectInteractor` overrides `createObservable(params:)`; consumers trigger via `callAsFunction(_:)` and read `.stream`, never calling `createObservable` directly
+- [ ] `StrataInteractor` overrides `doWork(params:)`, calls via `execute(params:timeout:userInitiated:)` (override `ambientLoadingDelay` / `defaultTimeout` or conform params to `StrataUserInitiatedParams` when needed)
+- [ ] `StrataSubjectInteractor` overrides `createObservable(params:)`; consumers trigger via `callAsFunction(_:)`, tear down via `stop()` when appropriate, and read `.stream` (opt into `distinctValues` for `Equatable` outputs when needed), never calling `createObservable` directly
 - [ ] Stores use their own `launch`/`collect` for async work — not raw `Task { }`, and not the untracked free `strata*` functions
 - [ ] Detached work never reads `state` directly; `launch(snapshot:work:reduce:)` used where the work depends on current state
 - [ ] `StrataResult` extensions used idiomatically (`onSuccess`, `onFailure`, `fold`, `map`, `flatMap`, `recover`, etc.)
@@ -111,8 +111,10 @@ Present findings with checkboxes as you go:
 - [ ] Repository is a protocol in Domain, implemented in Data
 - [ ] Feature isolation maintained — no cross-feature presentation imports
 
-### License
+### License & Docs
 - [ ] All new source files have the Apache 2.0 license header with correct year
+- [ ] If `AGENTS.md` was edited, `scripts/sync-agent-docs.sh` was run so all four mirrors match
+- [ ] If public library API changed, affected `.claude/skills/` were updated in the same PR
 
 ---
 
