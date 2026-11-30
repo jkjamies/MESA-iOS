@@ -42,54 +42,138 @@ import os
 /// - Note: The ``value`` property provides thread-safe synchronous access to the latest emitted value.
 open class StrataSubjectInteractor<P: Sendable, T: Sendable>: @unchecked Sendable {
 
-    private let paramContinuation: AsyncStream<P>.Continuation
+    private enum Command: Sendable {
+        case start(P)
+        case stop
+    }
+
+    private struct DriverState: Sendable {
+        var driverTask: Task<Void, Never>?
+        var innerTask: Task<Void, Never>?
+        var isActive: Bool = false
+    }
+
+    private struct ValueState: Sendable {
+        var value: T? = nil
+        var hasEmitted: Bool = false
+    }
+
+    private let commandContinuation: AsyncStream<Command>.Continuation
 
     /// Downstream consumers of ``stream``. Broadcast, so every consumer sees every emission.
     private let subscribers = ContinuationRegistry<T>()
 
-    /// The long-lived task that maps parameters to output streams.
-    private let driver = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
+    /// Long-lived driver task, active inner stream task, and active flag under one lock.
+    private let driverState = OSAllocatedUnfairLock<DriverState>(initialState: DriverState())
+
+    /// Latest emitted value and whether any emission has occurred (supports optional `T`).
+    private let _value = OSAllocatedUnfairLock<ValueState>(initialState: ValueState())
+
+    /// Whether consecutive equal values are filtered out of ``stream``.
+    ///
+    /// Defaults to `false`: a repeat emission often signals a real event (e.g. a completed
+    /// refresh). Override to `true` when `T` conforms to `Equatable` and consumers only care
+    /// about distinct values.
+    open var distinctValues: Bool { false }
 
     /// The latest value emitted by the stream (thread-safe, read-only externally).
-    private let _value = OSAllocatedUnfairLock<T?>(initialState: nil)
     public private(set) var value: T? {
-        get { _value.withLock { $0 } }
-        set { _value.withLock { $0 = newValue } }
+        get { _value.withLock { $0.value } }
+        set {
+            _value.withLock {
+                $0.value = newValue
+                $0.hasEmitted = true
+            }
+        }
+    }
+
+    /// `true` after ``callAsFunction(_:)`` has been called and before ``stop()`` tears down
+    /// the active subscription.
+    public var isActive: Bool {
+        driverState.withLock { $0.isActive }
     }
 
     public init() {
-        var continuation: AsyncStream<P>.Continuation!
-        // Only the most recent trigger matters — a new parameter cancels the previous inner
-        // stream anyway — so buffering one keeps an idle interactor bounded.
-        let params = AsyncStream<P>(bufferingPolicy: .bufferingNewest(1)) { cont in
+        var continuation: AsyncStream<Command>.Continuation!
+        // Only the most recent command matters — a new start or stop cancels any previous
+        // inner stream anyway — so buffering one keeps an idle interactor bounded.
+        let commands = AsyncStream<Command>(bufferingPolicy: .bufferingNewest(1)) { cont in
             continuation = cont
         }
-        self.paramContinuation = continuation
+        self.commandContinuation = continuation
 
         // Every stored property is initialized, so `self` may now be captured. Weakly: the
         // driver must not keep the interactor alive.
         let task = Task { [weak self] in
-            var inner: Task<Void, Never>?
-            for await param in params {
-                inner?.cancel()
-                inner = Task { [weak self] in
-                    guard let self else { return }
-                    for await output in self.createObservable(params: param) {
-                        if Task.isCancelled { break }
-                        self.value = output
-                        self.subscribers.yield(output)
+            for await command in commands {
+                guard let self else { break }
+                let previousInner = self.driverState.withLock { state -> Task<Void, Never>? in
+                    let prev = state.innerTask
+                    state.innerTask = nil
+                    return prev
+                }
+                previousInner?.cancel()
+
+                switch command {
+                case .stop:
+                    break
+                case .start(let param):
+                    let inner = Task { [weak self] in
+                        guard let self else { return }
+                        for await output in self.createObservable(params: param) {
+                            if Task.isCancelled { break }
+                            let deduplicate = self.distinctValues
+                            let shouldEmit = self._value.withLock { state -> Bool in
+                                if deduplicate,
+                                   state.hasEmitted,
+                                   let previous = state.value,
+                                   Self.areEqual(previous, output) {
+                                    return false
+                                }
+                                state.value = output
+                                state.hasEmitted = true
+                                return true
+                            }
+                            if shouldEmit {
+                                self.subscribers.yield(output)
+                            }
+                        }
+                    }
+                    let shouldCancel = self.driverState.withLock { state -> Bool in
+                        guard state.isActive else { return true }
+                        state.innerTask = inner
+                        return false
+                    }
+                    if shouldCancel {
+                        inner.cancel()
                     }
                 }
             }
-            inner?.cancel()
+            if let self {
+                let remaining = self.driverState.withLock { state -> Task<Void, Never>? in
+                    let prev = state.innerTask
+                    state.innerTask = nil
+                    return prev
+                }
+                remaining?.cancel()
+            }
         }
-        driver.withLock { $0 = task }
+        driverState.withLock { $0.driverTask = task }
     }
 
     deinit {
-        // Ends the driver loop, which in turn cancels any inner stream.
-        paramContinuation.finish()
-        driver.withLock { $0 }?.cancel()
+        // Ends the driver loop and cancels both driver and inner tasks immediately.
+        commandContinuation.finish()
+        let (driver, inner) = driverState.withLock { state -> (Task<Void, Never>?, Task<Void, Never>?) in
+            state.isActive = false
+            let d = state.driverTask
+            let i = state.innerTask
+            state.driverTask = nil
+            state.innerTask = nil
+            return (d, i)
+        }
+        inner?.cancel()
+        driver?.cancel()
         // `subscribers` finishes its continuations in its own deinit, so consumers terminate.
     }
 
@@ -99,7 +183,23 @@ open class StrataSubjectInteractor<P: Sendable, T: Sendable>: @unchecked Sendabl
     ///
     /// - Parameter params: The input to pass to ``createObservable(params:)``.
     public func callAsFunction(_ params: P) {
-        paramContinuation.yield(params)
+        driverState.withLock { $0.isActive = true }
+        commandContinuation.yield(.start(params))
+    }
+
+    /// Cancels the active inner subscription and returns to idle.
+    ///
+    /// Existing ``stream`` subscriptions remain open and resume receiving values if
+    /// ``callAsFunction(_:)`` is called again later.
+    public func stop() {
+        let inner = driverState.withLock { state -> Task<Void, Never>? in
+            state.isActive = false
+            let current = state.innerTask
+            state.innerTask = nil
+            return current
+        }
+        inner?.cancel()
+        commandContinuation.yield(.stop)
     }
 
     /// The output stream that yields values from ``createObservable(params:)``.
@@ -131,5 +231,15 @@ open class StrataSubjectInteractor<P: Sendable, T: Sendable>: @unchecked Sendabl
     /// - Returns: An `AsyncStream` of output values to forward to subscribers.
     open func createObservable(params: P) -> AsyncStream<T> {
         fatalError("createObservable(params:) must be implemented")
+    }
+
+    /// Compares two `T` values using existential opening when `T` conforms to `Equatable`.
+    private static func areEqual(_ lhs: T, _ rhs: T) -> Bool {
+        func open<E: Equatable>(_ a: E, _ b: Any) -> Bool {
+            guard let b = b as? E else { return false }
+            return a == b
+        }
+        guard let eqLhs = lhs as? any Equatable else { return false }
+        return open(eqLhs, rhs)
     }
 }

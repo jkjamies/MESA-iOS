@@ -18,21 +18,34 @@ import Foundation
 import Observation
 
 /// A transient message to be displayed to the user (e.g., Snackbar, Alert).
+///
+/// Supply an explicit user-facing string in ``message`` and pass the originating failure as
+/// ``cause`` when there is one — ``cause`` is carried for logging and crash reporting and is
+/// deliberately never rendered by Trapezio.
+///
+/// ```swift
+/// result.onFailure { error in
+///     messageManager.emit(TrapezioMessage(message: "Couldn't save your changes.", cause: error))
+/// }
+/// ```
+///
+/// Raw error descriptions routinely carry request URLs, query fragments, file paths, or
+/// internal diagnostics. Requiring an explicit user-facing string ensures those details
+/// cannot leak into the UI by default.
 public struct TrapezioMessage: Equatable, Identifiable, Sendable {
     public let id: UUID
     public let message: String
+    /// The originating failure, carried for logging and diagnostics. Never rendered by Trapezio.
+    public let cause: (any Error)?
 
-    public init(message: String, id: UUID = UUID()) {
+    public init(message: String, cause: (any Error)? = nil, id: UUID = UUID()) {
         self.message = message
+        self.cause = cause
         self.id = id
     }
 
-    /// Creates a message from an `Error`, using its `localizedDescription`.
-    ///
-    /// Types conforming to `StrataException` supply `message` here, because that protocol
-    /// refines `LocalizedError`.
-    public init(_ error: Error, id: UUID = UUID()) {
-        self.init(message: error.localizedDescription, id: id)
+    public static func == (lhs: TrapezioMessage, rhs: TrapezioMessage) -> Bool {
+        lhs.id == rhs.id && lhs.message == rhs.message
     }
 }
 

@@ -26,8 +26,8 @@ public protocol TrapezioNavigator: AnyObject {
     /// Requests navigation to a strongly-typed TrapezioScreen.
     ///
     /// - Note: The stack-backed implementation ignores a push whose screen is already on top of
-    ///   the stack, so a double tap cannot enqueue the destination twice. Pushing the same route
-    ///   again from a deeper screen still works.
+    ///   the stack (including the root screen when the path is empty), so a double tap cannot
+    ///   enqueue the destination twice. Pushing the same route again from a deeper screen still works.
     func goTo(_ screen: any TrapezioScreen)
 
     // MARK: - Dismissal
@@ -43,22 +43,27 @@ public protocol TrapezioNavigator: AnyObject {
 
     // MARK: - Result Passing
 
-    /// Dismisses the current screen and delivers `result` to the previous screen.
+    /// Dismisses the current screen and delivers `result` to the receiving backstack entry below it.
+    ///
+    /// If already at the root screen (nothing to dismiss), the call is a no-op and `result` is
+    /// discarded rather than stranded. Results are scoped to the receiving entry and discarded
+    /// automatically if that entry leaves the stack without consuming them.
     ///
     /// - Parameters:
     ///   - key: Unique key matching the consumer's `consumeResult(forKey:)` call.
     ///   - result: The result data to pass back.
     func popWithResult<R: TrapezioNavigationResult>(key: String, result: R)
 
-    /// Consumes and returns the pending result for `key`, or `nil` if none.
+    /// Consumes and returns the pending result for `key` on the current backstack entry, or `nil` if none.
     /// Results are single-consumption: calling this a second time returns `nil`.
     func consumeResult(forKey key: String) -> (any TrapezioNavigationResult)?
 
-    /// Type-safe convenience that consumes and casts the pending result for `key`.
-    /// Returns `nil` if no result exists or if the result is not of the expected type.
+    /// Type-safe convenience that consumes and casts the pending result for `key` on the current entry.
+    /// Returns `nil` if no result exists or if the result is not of the expected type (preserving
+    /// the stored result on type mismatch).
     func consumeResult<R: TrapezioNavigationResult>(forKey key: String, as type: R.Type) -> R?
 
-    /// Removes all unconsumed results.
+    /// Removes all unconsumed results across all entries.
     /// Call during screen lifecycle teardown to prevent stale results from accumulating.
     func clearResults()
 }
