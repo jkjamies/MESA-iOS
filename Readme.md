@@ -4,6 +4,8 @@
 
 Trapezio is a production-grade architectural library for SwiftUI, designed to enforce unidirectional data flow (UDF), strictly typed navigation, and a clean separation of concerns.
 
+**API Reference:** [jkjamies.github.io/MESA-iOS](https://jkjamies.github.io/MESA-iOS/) (DocC for `Trapezio`, `TrapezioNavigation`, `Strata`, and `TrapezioTest`)
+
 ## 🏛 MESA Architecture Pillars
 
 1.  **Modular**: Encourages feature-based partitioning. Features are isolated and portable.

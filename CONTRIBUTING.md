@@ -17,14 +17,15 @@ git config core.hooksPath .githooks    # keeps the agent instruction mirrors in 
 | Sample app | `xcodebuild build -project Counter/Counter.xcodeproj -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'` |
 | Sample app tests | `xcodebuild test -project Counter/Counter.xcodeproj -scheme Counter -destination 'platform=iOS Simulator,name=iPhone 17'` |
 | XCFrameworks | `scripts/build-xcframeworks.sh` |
+| API docs (DocC) | `scripts/build-docs.sh` |
 | Lint (`swift-format` + `SwiftLint`) | `scripts/lint.sh` |
 | Format (`swift-format`) | `scripts/lint.sh --format` |
 | Agent docs in sync | `scripts/sync-agent-docs.sh --check` |
 
 `swift test` compiles for macOS only. CI additionally builds every library for
 `generic/platform=iOS` against the declared minimum, verifies XCFramework packaging via
-`scripts/build-xcframeworks.sh`, and enforces `scripts/lint.sh`. Build for iOS yourself if you
-touch anything platform-specific.
+`scripts/build-xcframeworks.sh`, builds DocC API docs via `scripts/build-docs.sh`, and enforces
+`scripts/lint.sh`. Build for iOS yourself if you touch anything platform-specific.
 
 ## Architecture rules
 

@@ -4,7 +4,15 @@ All notable changes to MESA-iOS are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project is pre-1.0, so breaking
 changes ship in minor releases.
 
-## [0.3.0]
+## [Unreleased]
+
+### Added
+
+- Generated DocC API documentation for `Trapezio`, `TrapezioNavigation`, `Strata`, and
+  `TrapezioTest` via `scripts/build-docs.sh` and `.github/workflows/docs.yml`, published to GitHub
+  Pages on every push to `main`.
+
+## [0.3.0] - 2026-11-30
 
 ### Breaking
 
