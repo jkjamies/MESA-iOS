@@ -66,6 +66,11 @@ final class CounterStore: TrapezioStore<CounterScreen, CounterState, CounterEven
             )
         case .goToSummary:
             navigator?.goTo(SummaryScreen(value: state.count))
+        case .presentSummarySheet:
+            navigator?.present(
+                SummaryScreen(value: state.count),
+                style: .sheet(TrapezioSheetOptions(detents: [.medium, .large]))
+            )
         case .requestHelp:
             interop?.send(AppInterop.showAlert(message: "This is a simple counter. Press +/- to change value."))
         case .throwError:

@@ -29,6 +29,11 @@ public final class FakeTrapezioNavigator: TrapezioNavigator {
         events.compactMap(\.navigatedScreen)
     }
 
+    /// All screens presented as modal overlays, in order.
+    public var presentedScreens: [AnyHashable] {
+        events.compactMap(\.presentedScreen)
+    }
+
     /// Number of dismiss/popWithResult calls.
     public var dismissCount: Int {
         events.filter {
@@ -72,6 +77,20 @@ public final class FakeTrapezioNavigator: TrapezioNavigator {
 
     public func setStack(_ screens: [any TrapezioScreen]) {
         let event = NavigationEvent.setStack(screens: screens.map { AnyHashable($0) })
+        events.append(event)
+        continuation.yield(event)
+    }
+
+    public func present(
+        _ screen: any TrapezioScreen,
+        style: TrapezioPresentationStyle,
+        withNavigationStack: Bool
+    ) {
+        let event = NavigationEvent.present(
+            screen: AnyHashable(screen),
+            style: style,
+            withNavigationStack: withNavigationStack
+        )
         events.append(event)
         continuation.yield(event)
     }

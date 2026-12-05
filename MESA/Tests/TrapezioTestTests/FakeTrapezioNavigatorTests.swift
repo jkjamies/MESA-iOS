@@ -66,6 +66,24 @@ struct FakeTrapezioNavigatorTests {
         )
     }
 
+    @Test("present records present event and presentedScreens")
+    @MainActor func presentRecords() {
+        let nav = FakeTrapezioNavigator()
+
+        nav.present(TestScreen(name: "Sheet"), style: .sheet(), withNavigationStack: true)
+
+        #expect(
+            nav.events == [
+                .present(
+                    screen: AnyHashable(TestScreen(name: "Sheet")),
+                    style: .sheet(),
+                    withNavigationStack: true
+                )
+            ]
+        )
+        #expect(nav.presentedScreens == [AnyHashable(TestScreen(name: "Sheet"))])
+    }
+
     @Test("dismiss records dismiss event")
     @MainActor func dismissRecords() {
         let nav = FakeTrapezioNavigator()

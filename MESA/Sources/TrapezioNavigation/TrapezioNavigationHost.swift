@@ -91,9 +91,10 @@ public struct TrapezioNavigationHost: View {
         NavigationStack(path: $navigator.path) {
             rootView
                 .navigationDestination(for: TrapezioAnyScreen.self) { anyScreen in
-                    builder(anyScreen.base, navigator, navigator.interop)
+                    TrapezioEntryView(entry: anyScreen, navigator: navigator, builder: builder)
                 }
         }
+        .modifier(TrapezioOverlayHostModifier(navigator: navigator, builder: builder))
         .onOpenURL { url in
             guard let deepLinkRouter else { return }
             if !deepLinkRouter.handle(url, navigator: navigator) {
@@ -103,7 +104,7 @@ public struct TrapezioNavigationHost: View {
     }
 
     private var rootView: some View {
-        builder(navigator.rootEntry.base, navigator, navigator.interop)
+        TrapezioEntryView(entry: navigator.rootEntry, navigator: navigator, builder: builder)
             .id(navigator.rootEntry.id)
     }
 }
@@ -129,7 +130,7 @@ internal struct TrapezioAnyScreen: Hashable {
 
 private let logger = Logger(subsystem: "Trapezio", category: "Navigation")
 
-/// A library-owned navigator that drives a `NavigationStack` by mutating its path.
+/// A library-owned navigator that drives a `NavigationStack` and modal overlays.
 @MainActor
 @Observable
 internal final class TrapezioStackNavigator: TrapezioNavigator {
@@ -142,12 +143,56 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
 
     internal private(set) var rootEntry: TrapezioAnyScreen
 
+    internal var activeOverlay: TrapezioOverlayEntry?
+
+    /// Monotonically increasing counter per entry ID used to notify underlying views immediately
+    /// when a dismissed modal overlay delivers a result (SwiftUI does not re-fire `.onAppear`
+    /// after `.sheet` / `.fullScreenCover` dismissal).
+    internal private(set) var resultVersions: [UUID: Int] = [:]
+
     internal var root: (any TrapezioScreen)? {
         rootEntry.base
     }
 
+    internal var sheetOverlay: TrapezioOverlayEntry? {
+        guard let overlay = activeOverlay else { return nil }
+        #if os(macOS)
+            switch overlay.style {
+            case .sheet, .fullScreenCover:
+                return overlay
+            case .dialog:
+                return nil
+            }
+        #else
+            if case .sheet = overlay.style { return overlay }
+            return nil
+        #endif
+    }
+
+    internal var fullScreenOverlay: TrapezioOverlayEntry? {
+        #if os(macOS)
+            return nil
+        #else
+            guard let overlay = activeOverlay else { return nil }
+            if case .fullScreenCover = overlay.style { return overlay }
+            return nil
+        #endif
+    }
+
+    internal var dialogOverlay: TrapezioOverlayEntry? {
+        guard let overlay = activeOverlay else { return nil }
+        if case .dialog = overlay.style { return overlay }
+        return nil
+    }
+
     @ObservationIgnored
     internal let interop: any TrapezioInterop
+
+    @ObservationIgnored
+    private let onRootDismiss: (@MainActor () -> Void)?
+
+    @ObservationIgnored
+    private let onRootPopWithResult: (@MainActor (String, any TrapezioNavigationResult) -> Void)?
 
     /// Pending navigation results keyed first by the receiving backstack entry's UUID, then by
     /// the caller-supplied result key.
@@ -166,11 +211,32 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
         path.last?.id ?? rootEntry.id
     }
 
-    internal init(root: any TrapezioScreen, onInterop: TrapezioNavigationHost.InteropHandler?) {
+    internal init(
+        root: any TrapezioScreen,
+        onInterop: TrapezioNavigationHost.InteropHandler?
+    ) {
         self.rootEntry = TrapezioAnyScreen(root)
         self.interop = ClosureTrapezioInterop { event in
             onInterop?(event)
         }
+        self.onRootDismiss = nil
+        self.onRootPopWithResult = nil
+    }
+
+    internal init(
+        root: any TrapezioScreen,
+        interop: any TrapezioInterop,
+        onRootDismiss: (@MainActor () -> Void)? = nil,
+        onRootPopWithResult: (@MainActor (String, any TrapezioNavigationResult) -> Void)? = nil
+    ) {
+        self.rootEntry = TrapezioAnyScreen(root)
+        self.interop = interop
+        self.onRootDismiss = onRootDismiss
+        self.onRootPopWithResult = onRootPopWithResult
+    }
+
+    internal func resultVersion(for entryId: UUID) -> Int {
+        resultVersions[entryId] ?? 0
     }
 
     internal func goTo(_ screen: any TrapezioScreen) {
@@ -189,18 +255,86 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
 
     internal func setStack(_ screens: [any TrapezioScreen]) {
         guard let newRoot = screens.first else { return }
+        activeOverlay = nil
         if AnyHashable(rootEntry.base) != AnyHashable(newRoot) {
             rootEntry = TrapezioAnyScreen(newRoot)
         }
         path = screens.dropFirst().map { TrapezioAnyScreen($0) }
     }
 
+    internal func present(
+        _ screen: any TrapezioScreen,
+        style: TrapezioPresentationStyle,
+        withNavigationStack: Bool
+    ) {
+        if let existing = activeOverlay {
+            if existing.navigator.activeOverlay == nil && AnyHashable(existing.screen) == AnyHashable(screen) {
+                logger.debug("present ignored — screen is already presented as the active overlay.")
+                return
+            }
+            existing.navigator.present(
+                screen,
+                style: style,
+                withNavigationStack: withNavigationStack
+            )
+            return
+        }
+
+        let overlayId = UUID()
+        let childNavigator = TrapezioStackNavigator(
+            root: screen,
+            interop: interop,
+            onRootDismiss: { [weak self] in
+                self?.dismissOverlay(id: overlayId)
+            },
+            onRootPopWithResult: { [weak self] key, result in
+                self?.dismissOverlayWithResult(id: overlayId, key: key, result: result)
+            }
+        )
+        activeOverlay = TrapezioOverlayEntry(
+            id: overlayId,
+            screen: screen,
+            style: style,
+            withNavigationStack: withNavigationStack,
+            presentingEntryId: currentEntryId,
+            navigator: childNavigator
+        )
+    }
+
+    internal func handleOverlayDismissed(id: UUID) {
+        dismissOverlay(id: id)
+    }
+
+    private func dismissOverlay(id: UUID) {
+        guard activeOverlay?.id == id else { return }
+        activeOverlay = nil
+    }
+
+    private func dismissOverlayWithResult(
+        id: UUID,
+        key: String,
+        result: any TrapezioNavigationResult
+    ) {
+        guard let overlay = activeOverlay, overlay.id == id else { return }
+        resultsByEntry[overlay.presentingEntryId, default: [:]][key] = result
+        resultVersions[overlay.presentingEntryId, default: 0] += 1
+        activeOverlay = nil
+    }
+
     internal func dismiss() {
-        guard !path.isEmpty else { return }
+        if let overlay = activeOverlay {
+            overlay.navigator.dismiss()
+            return
+        }
+        guard !path.isEmpty else {
+            onRootDismiss?()
+            return
+        }
         _ = path.popLast()
     }
 
     internal func dismissToRoot() {
+        activeOverlay = nil
         path.removeAll()
         clearResults()
     }
@@ -210,6 +344,7 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
         // Use AnyHashable for proper Equatable comparison (hashValue alone risks collisions).
         let target = AnyHashable(screen)
         if let index = path.lastIndex(where: { AnyHashable($0.base) == target }) {
+            activeOverlay = nil
             // Keep everything up to (and including) the target index.
             let newPath = Array(path.prefix(through: index))
 
@@ -217,6 +352,7 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
                 path = newPath
             }
         } else if AnyHashable(rootEntry.base) == target {
+            activeOverlay = nil
             path.removeAll()
         } else {
             // Dynamic descriptions default to `.private` in OSLog, keeping route parameters redacted.
@@ -225,15 +361,23 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
     }
 
     internal func popWithResult<R: TrapezioNavigationResult>(key: String, result: R) {
-        // Only publish the result if there is a screen below to receive it. Storing a result
-        // when already at root would strand it because `dismiss()` is a no-op there.
+        if let overlay = activeOverlay {
+            overlay.navigator.popWithResult(key: key, result: result)
+            return
+        }
+        // Only publish the result if there is a screen below (or an enclosing overlay presenter)
+        // to receive it. Storing a result when already at the root host would strand it.
         guard !path.isEmpty else {
-            logger.debug("popWithResult ignored — already at root.")
+            if let onRootPopWithResult {
+                onRootPopWithResult(key, result)
+            } else {
+                logger.debug("popWithResult ignored — already at root.")
+            }
             return
         }
         let targetEntryId = path.count >= 2 ? path[path.count - 2].id : rootEntry.id
         resultsByEntry[targetEntryId, default: [:]][key] = result
-        dismiss()
+        _ = path.popLast()
     }
 
     internal func consumeResult(forKey key: String) -> (any TrapezioNavigationResult)? {
@@ -272,11 +416,16 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
         resultsByEntry.removeAll()
     }
 
-    /// Discards pending results addressed to entries that are no longer on the stack.
+    /// Discards pending results and version counters addressed to entries that are no longer on the stack.
     private func pruneResultsForRemovedEntries() {
-        guard !resultsByEntry.isEmpty else { return }
+        guard !resultsByEntry.isEmpty || !resultVersions.isEmpty else { return }
         var validIds = Set(path.map(\.id))
         validIds.insert(rootEntry.id)
-        resultsByEntry = resultsByEntry.filter { validIds.contains($0.key) }
+        if !resultsByEntry.isEmpty {
+            resultsByEntry = resultsByEntry.filter { validIds.contains($0.key) }
+        }
+        if !resultVersions.isEmpty {
+            resultVersions = resultVersions.filter { validIds.contains($0.key) }
+        }
     }
 }

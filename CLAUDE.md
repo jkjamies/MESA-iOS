@@ -292,14 +292,16 @@ graph LR
 ### Navigation (`TrapezioNavigation`)
 *   **`TrapezioNavigationHost`**: SwiftUI host owning a `NavigationStack`. Accepts a root `TrapezioScreen`, either a `TrapezioRegistry` or a builder closure `(screen, navigator, interop) -> View`, and optional `deepLinkRouter: TrapezioDeepLinkRouter?` + `onUnmatchedDeepLink: (@MainActor (URL) -> Void)?` wired to `.onOpenURL`.
 *   **`TrapezioRegistry` & `TrapezioScreenFactory`**: Type-safe screen-to-factory registry so apps can register feature factories (`TrapezioScreenFactory` conformers or closures) without a monolithic `switch` statement. Supports an optional `onMissingScreen` fallback and logs a fault on unregistered screen types.
-*   **`TrapezioDeepLinkRouter`, `TrapezioDeepLinkMatch`, `TrapezioDeepLinkTarget`, `TrapezioDeepLinkRoute`**: Pre-compiled, zero-regex path-segment deep link router (`literal > :param / {param} > * > **`). Enforces scheme/host allowlists before matching, treats custom-scheme URL hosts (e.g., `mesa://summary/42`) as the first path segment unless listed in `allowHosts`, supports modular `TrapezioDeepLinkRoute` conformers, and produces `.stack([any TrapezioScreen], append: Bool)` targets. Never logs raw URLs unredacted.
+*   **`TrapezioDeepLinkRouter`, `TrapezioDeepLinkMatch`, `TrapezioDeepLinkTarget`, `TrapezioDeepLinkRoute`**: Pre-compiled, zero-regex path-segment deep link router (`literal > :param / {param} > * > **`). Enforces scheme/host allowlists before matching, treats custom-scheme URL hosts (e.g., `mesa://summary/42`) as the first path segment unless listed in `allowHosts`, supports modular `TrapezioDeepLinkRoute` conformers, and produces `.stack([any TrapezioScreen], append: Bool)` or `.overlay(_:style:withNavigationStack:)` targets. Never logs raw URLs unredacted.
+*   **`TrapezioPresentationStyle` & `TrapezioSheetOptions`**: Declarative modal presentation styles (`.sheet(TrapezioSheetOptions)`, `.fullScreenCover` with macOS sheet fallback, `.dialog`).
 *   **`TrapezioNavigator`**: `@MainActor` protocol for navigation requests:
     *   `goTo(_ screen:)` — push a screen. Ignored when that screen is already on top of the stack (including the root screen when the path is empty), so a double tap cannot push twice.
-    *   `setStack(_ screens:)` — replace the stack with a synthetic backstack (`screens.first` as root; preserves root entry identity when unchanged, discards results for removed entries, no-op when empty).
-    *   `dismiss()` — pop the current screen.
-    *   `dismissToRoot()` — pop to root.
-    *   `dismissTo(_ screen:)` — pop back to a specific screen.
-    *   `popWithResult(key:result:)` — pop and deliver a `TrapezioNavigationResult` to the receiving backstack entry below it. Ignored at root (no-op; result is never stranded).
+    *   `setStack(_ screens:)` — replace the stack with a synthetic backstack (`screens.first` as root; dismisses any active overlay, preserves root entry identity when unchanged, discards results for removed entries, no-op when empty).
+    *   `present(_ screen:style:withNavigationStack:)` — present a modal overlay (`.sheet()`, `.fullScreenCover`, `.dialog`). Pass `withNavigationStack: true` for an isolated multi-step modal flow.
+    *   `dismiss()` — pop the current screen or dismiss the active modal overlay (inside a modal stack, pops inner screens before dismissing the overlay).
+    *   `dismissToRoot()` — pop to root and dismiss any active overlay.
+    *   `dismissTo(_ screen:)` — pop back to a specific screen and dismiss any active overlay.
+    *   `popWithResult(key:result:)` — pop the current screen (or dismiss the active overlay) and deliver a `TrapezioNavigationResult` to the receiving backstack entry below it. For dismissed overlays, signals `TrapezioLifecycle.onNavigationResult()` immediately (defaulting to `onAppear()`), since SwiftUI does not re-fire `.onAppear` after sheet dismissal. Ignored at root host (no-op; result is never stranded).
     *   `consumeResult(forKey:)` / `consumeResult(forKey:as:)` — single-consumption result retrieval for the current backstack entry.
     *   `clearResults()` — removes all unconsumed results across all entries.
 *   **`TrapezioNavigationResult`**: Marker protocol (`Sendable`) for typed data passed between screens on pop.

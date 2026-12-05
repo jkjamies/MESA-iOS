@@ -57,6 +57,12 @@ struct CounterUI: TrapezioUI {
             }
             .accessibilityIdentifier("goToSummaryButton")
             .font(.headline)
+
+            Button("Quick Summary Sheet") {
+                onEvent(.presentSummarySheet)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("presentSummarySheetButton")
         }
 
         .padding()

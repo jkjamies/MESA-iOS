@@ -85,6 +85,13 @@ public enum TrapezioDeepLinkTarget {
     /// ``TrapezioNavigator/setStack(_:)``. When `true`, each screen is pushed onto the
     /// existing stack via ``TrapezioNavigator/goTo(_:)``.
     case stack([any TrapezioScreen], append: Bool = false)
+
+    /// Presents `screen` as a modal overlay over the current navigation state.
+    case overlay(
+        any TrapezioScreen,
+        style: TrapezioPresentationStyle = .sheet(),
+        withNavigationStack: Bool = false
+    )
 }
 
 /// Declarative route definition suitable for modular feature registration.
@@ -262,6 +269,9 @@ public struct TrapezioDeepLinkRouter {
             } else {
                 navigator.setStack(screens)
             }
+            return true
+        case .overlay(let screen, let style, let withNavigationStack):
+            navigator.present(screen, style: style, withNavigationStack: withNavigationStack)
             return true
         }
     }

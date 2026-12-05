@@ -35,6 +35,7 @@ enum CounterEvent: TrapezioEvent {
     case decrement
     case divideByTwo // example of usecase
     case goToSummary
+    case presentSummarySheet
     case requestHelp
     case throwError
     case clearError(id: UUID)
