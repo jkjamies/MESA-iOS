@@ -88,24 +88,31 @@ public struct TrapezioNavigationHost: View {
     }
 
     public var body: some View {
+        TrapezioStackHostView(navigator: navigator, builder: builder)
+            .onOpenURL { url in
+                guard let deepLinkRouter else { return }
+                if !deepLinkRouter.handle(url, navigator: navigator) {
+                    onUnmatchedDeepLink?(url)
+                }
+            }
+    }
+}
+
+/// Shared internal view rendering a `NavigationStack` and its modal overlays for a single
+/// `TrapezioStackNavigator`. Used by both ``TrapezioNavigationHost`` and ``TrapezioTabHost``.
+internal struct TrapezioStackHostView: View {
+    @Bindable internal var navigator: TrapezioStackNavigator
+    internal let builder: TrapezioScreenViewBuilder
+
+    internal var body: some View {
         NavigationStack(path: $navigator.path) {
-            rootView
+            TrapezioEntryView(entry: navigator.rootEntry, navigator: navigator, builder: builder)
+                .id(navigator.rootEntry.id)
                 .navigationDestination(for: TrapezioAnyScreen.self) { anyScreen in
                     TrapezioEntryView(entry: anyScreen, navigator: navigator, builder: builder)
                 }
         }
         .modifier(TrapezioOverlayHostModifier(navigator: navigator, builder: builder))
-        .onOpenURL { url in
-            guard let deepLinkRouter else { return }
-            if !deepLinkRouter.handle(url, navigator: navigator) {
-                onUnmatchedDeepLink?(url)
-            }
-        }
-    }
-
-    private var rootView: some View {
-        TrapezioEntryView(entry: navigator.rootEntry, navigator: navigator, builder: builder)
-            .id(navigator.rootEntry.id)
     }
 }
 

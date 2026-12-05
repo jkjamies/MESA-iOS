@@ -78,7 +78,7 @@ public struct TrapezioDeepLinkMatch: Sendable {
 }
 
 /// The navigation outcome produced when a ``TrapezioDeepLinkRouter`` matches a URL.
-public enum TrapezioDeepLinkTarget {
+public indirect enum TrapezioDeepLinkTarget {
     /// Navigates to a synthetic backstack of screens (root first).
     ///
     /// When `append` is `false` (default), the active navigation stack is replaced via
@@ -92,6 +92,14 @@ public enum TrapezioDeepLinkTarget {
         style: TrapezioPresentationStyle = .sheet(),
         withNavigationStack: Bool = false
     )
+
+    /// Switches to `tab` (a ``TrapezioTab`` value) and optionally applies `target` to that tab's
+    /// isolated navigation stack or overlay host.
+    ///
+    /// Handled by ``TrapezioTabCoordinator`` and ``TrapezioTabHost``. If handled by a
+    /// single-stack ``TrapezioNavigator`` without a tab host, any nested `target` is applied
+    /// directly.
+    case tab(any Hashable, target: TrapezioDeepLinkTarget? = nil)
 }
 
 /// Declarative route definition suitable for modular feature registration.
@@ -236,7 +244,7 @@ public struct TrapezioDeepLinkRouter {
             deepLinkLogger.debug("Incoming deep link did not match any registered route.")
             return false
         }
-        return apply(target, to: navigator)
+        return applyDeepLinkTarget(target, to: navigator)
     }
 
     private func isAllowed(_ parsed: ParsedDeepLinkURL) -> Bool {
@@ -257,22 +265,26 @@ public struct TrapezioDeepLinkRouter {
         }
         return parsed.pathSegments
     }
+}
 
-    private func apply(_ target: TrapezioDeepLinkTarget, to navigator: any TrapezioNavigator) -> Bool {
-        switch target {
-        case .stack(let screens, let append):
-            guard !screens.isEmpty else { return false }
-            if append {
-                for screen in screens {
-                    navigator.goTo(screen)
-                }
-            } else {
-                navigator.setStack(screens)
+@MainActor
+internal func applyDeepLinkTarget(_ target: TrapezioDeepLinkTarget, to navigator: any TrapezioNavigator) -> Bool {
+    switch target {
+    case .stack(let screens, let append):
+        guard !screens.isEmpty else { return false }
+        if append {
+            for screen in screens {
+                navigator.goTo(screen)
             }
-            return true
-        case .overlay(let screen, let style, let withNavigationStack):
-            navigator.present(screen, style: style, withNavigationStack: withNavigationStack)
-            return true
+        } else {
+            navigator.setStack(screens)
         }
+        return true
+    case .overlay(let screen, let style, let withNavigationStack):
+        navigator.present(screen, style: style, withNavigationStack: withNavigationStack)
+        return true
+    case .tab(_, let nestedTarget):
+        guard let nestedTarget else { return false }
+        return applyDeepLinkTarget(nestedTarget, to: navigator)
     }
 }
