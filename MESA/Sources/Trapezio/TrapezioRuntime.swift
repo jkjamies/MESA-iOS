@@ -38,6 +38,8 @@ where
     /// Whether `onFirstAppear` has already been delivered for this view identity.
     @State private var hasAppeared = false
 
+    @Environment(\.trapezioNavigationResultVersion) private var navigationResultVersion
+
     internal init(presenter: Store, ui: UI) {
         self.presenter = presenter
         self.ui = ui
@@ -58,5 +60,22 @@ where
         .onDisappear {
             (presenter as? any TrapezioLifecycle)?.onDisappear()
         }
+        .onChange(of: navigationResultVersion) { _, newValue in
+            guard newValue > 0 else { return }
+            (presenter as? any TrapezioLifecycle)?.onNavigationResult()
+        }
+    }
+}
+
+private struct TrapezioNavigationResultVersionKey: EnvironmentKey {
+    static let defaultValue = 0
+}
+
+extension EnvironmentValues {
+    /// Monotonically incremented by a navigation host when a modal overlay delivers a result
+    /// to this view without triggering a fresh `.onAppear`.
+    public var trapezioNavigationResultVersion: Int {
+        get { self[TrapezioNavigationResultVersionKey.self] }
+        set { self[TrapezioNavigationResultVersionKey.self] = newValue }
     }
 }

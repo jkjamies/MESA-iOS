@@ -15,6 +15,7 @@
  */
 
 import Foundation
+import TrapezioNavigation
 
 /// Sealed hierarchy recording all navigator actions for assertion in tests.
 ///
@@ -23,6 +24,7 @@ import Foundation
 public enum NavigationEvent: Equatable, @unchecked Sendable {
     case navigate(screen: AnyHashable)
     case setStack(screens: [AnyHashable])
+    case present(screen: AnyHashable, style: TrapezioPresentationStyle, withNavigationStack: Bool)
     case dismiss
     case dismissToRoot
     case dismissTo(screen: AnyHashable)
@@ -31,6 +33,12 @@ public enum NavigationEvent: Equatable, @unchecked Sendable {
     /// Helper to extract the screen from a `.navigate` event.
     public var navigatedScreen: AnyHashable? {
         if case .navigate(let screen) = self { return screen }
+        return nil
+    }
+
+    /// Helper to extract the screen from a `.present` event.
+    public var presentedScreen: AnyHashable? {
+        if case .present(let screen, _, _) = self { return screen }
         return nil
     }
 }

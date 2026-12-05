@@ -51,10 +51,21 @@ public protocol TrapezioLifecycle {
 
     /// Called every time the hosting view disappears.
     func onDisappear()
+
+    /// Called when a modal overlay delivers a navigation result to this screen without
+    /// triggering a fresh ``onAppear()``.
+    ///
+    /// The default implementation forwards to ``onAppear()``, so stores that already consume
+    /// navigation results in ``onAppear()`` work seamlessly for both pushed screens and overlays.
+    /// Override this method when you want result handling separate from appearance side effects.
+    func onNavigationResult()
 }
 
 extension TrapezioLifecycle {
     public func onFirstAppear() {}
     public func onAppear() {}
     public func onDisappear() {}
+    public func onNavigationResult() {
+        onAppear()
+    }
 }

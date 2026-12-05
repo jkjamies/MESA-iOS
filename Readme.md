@@ -433,13 +433,31 @@ TrapezioNavigationHost(root: CounterScreen(initialValue: 0), registry: registry)
 |:---|:---|
 | `goTo(_ screen:)` | Push a screen onto the navigation stack. Ignored when that screen is already on top (including at root), so a double tap cannot push twice |
 | `setStack(_ screens:)` | Replace the navigation stack with a synthetic backstack (`screens.first` as root; preserves root identity when unchanged and prunes stale results) |
-| `dismiss()` | Pop the current screen (and discard any unconsumed results belonging to it) |
-| `dismissToRoot()` | Pop to the root of the stack and clear unconsumed results |
-| `dismissTo(_ screen:)` | Pop back to a specific screen (discarding results for skipped entries) |
-| `popWithResult(key:result:)` | Pop and deliver a typed result to the receiving backstack entry below (no-op at root) |
+| `present(_:style:withNavigationStack:)` | Present a screen as a modal overlay (`.sheet()`, `.fullScreenCover`, or `.dialog`) with optional isolated child navigation stack |
+| `dismiss()` | Pop the current screen or dismiss the active modal overlay (and discard any unconsumed results belonging to it) |
+| `dismissToRoot()` | Pop to the root of the stack, dismiss any active overlay, and clear unconsumed results |
+| `dismissTo(_ screen:)` | Pop back to a specific screen (dismissing any active overlay and discarding results for skipped entries) |
+| `popWithResult(key:result:)` | Pop the current screen (or dismiss the active overlay) and deliver a typed result to the receiving entry below (no-op at root) |
 | `consumeResult(forKey:)` | Consume and return a pending result for the current backstack entry (single-consumption) |
 | `consumeResult(forKey:as:)` | Type-safe convenience to consume and cast a result for the current entry |
 | `clearResults()` | Remove all unconsumed results across all entries |
+
+### Overlays & Modal Flows
+
+Present any `TrapezioScreen` as a sheet, full-screen cover, or dialog via `navigator.present(_:style:withNavigationStack:)`:
+
+```swift
+// Single-screen bottom sheet with custom detents
+navigator?.present(
+    SummaryScreen(value: state.count),
+    style: .sheet(TrapezioSheetOptions(detents: [.medium, .large]))
+)
+
+// Multi-step modal flow with its own isolated NavigationStack
+navigator?.present(Step1Screen(), style: .sheet(), withNavigationStack: true)
+```
+
+Presented screens remain 100% portable: calling `navigator?.dismiss()` or `navigator?.popWithResult(key:result:)` works identically whether the screen was pushed or presented as an overlay. When a sheet or cover dismisses with a result, `TrapezioNavigationHost` triggers `TrapezioLifecycle.onNavigationResult()` immediately on the presenting store (which defaults to `onAppear()`), working around SwiftUI not re-firing `.onAppear` after sheet dismissal.
 
 ### Deep Linking
 

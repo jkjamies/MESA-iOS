@@ -38,9 +38,27 @@ public protocol TrapezioNavigator: AnyObject {
     /// results belonging to removed entries are discarded.
     func setStack(_ screens: [any TrapezioScreen])
 
+    // MARK: - Overlays
+
+    /// Presents `screen` as a modal overlay (sheet, full-screen cover, or dialog).
+    ///
+    /// Inside the presented screen, calling ``dismiss()`` or ``popWithResult(key:result:)``
+    /// dismisses the overlay automatically and delivers any result to the presenting entry.
+    ///
+    /// - Parameters:
+    ///   - screen: The screen to present.
+    ///   - style: Visual presentation style (`.sheet()`, `.fullScreenCover`, or `.dialog`).
+    ///   - withNavigationStack: When `true`, mounts an isolated child navigation stack inside the
+    ///     overlay so multi-step modal flows can push screens via ``goTo(_:)``.
+    func present(
+        _ screen: any TrapezioScreen,
+        style: TrapezioPresentationStyle,
+        withNavigationStack: Bool
+    )
+
     // MARK: - Dismissal
 
-    /// Dismisses the current active feature.
+    /// Dismisses the current active feature (or active modal overlay).
     func dismiss()
 
     /// Pops to the root of the current navigation stack.
@@ -51,11 +69,12 @@ public protocol TrapezioNavigator: AnyObject {
 
     // MARK: - Result Passing
 
-    /// Dismisses the current screen and delivers `result` to the receiving backstack entry below it.
+    /// Dismisses the current screen (or active modal overlay) and delivers `result` to the
+    /// receiving backstack entry below it.
     ///
-    /// If already at the root screen (nothing to dismiss), the call is a no-op and `result` is
-    /// discarded rather than stranded. Results are scoped to the receiving entry and discarded
-    /// automatically if that entry leaves the stack without consuming them.
+    /// If already at the root screen with no presenting overlay (nothing to dismiss), the call is
+    /// a no-op and `result` is discarded rather than stranded. Results are scoped to the receiving
+    /// entry and discarded automatically if that entry leaves the stack without consuming them.
     ///
     /// - Parameters:
     ///   - key: Unique key matching the consumer's `consumeResult(forKey:)` call.
@@ -74,4 +93,15 @@ public protocol TrapezioNavigator: AnyObject {
     /// Removes all unconsumed results across all entries.
     /// Call during screen lifecycle teardown to prevent stale results from accumulating.
     func clearResults()
+}
+
+extension TrapezioNavigator {
+    /// Presents `screen` as a modal overlay using default options (`.sheet()`, single screen).
+    public func present(
+        _ screen: any TrapezioScreen,
+        style: TrapezioPresentationStyle = .sheet(),
+        withNavigationStack: Bool = false
+    ) {
+        present(screen, style: style, withNavigationStack: withNavigationStack)
+    }
 }

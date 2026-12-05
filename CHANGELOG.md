@@ -8,6 +8,12 @@ changes ship in minor releases.
 
 ### Added
 
+- Modal overlays and multi-step modal flows in `TrapezioNavigation` (`TrapezioPresentationStyle`,
+  `TrapezioSheetOptions`, `TrapezioNavigator.present(_:style:withNavigationStack:)`,
+  `TrapezioDeepLinkTarget.overlay`), unified `dismiss()` / `popWithResult(key:result:)` across
+  pushed screens and overlays, immediate post-sheet result delivery via
+  `TrapezioLifecycle.onNavigationResult()` (defaulting to `onAppear()`), `NavigationEvent.present`
+  in `TrapezioTest`, and a Quick Summary Sheet action in `Counter`.
 - Declarative path-segment deep linking in `TrapezioNavigation` (`TrapezioDeepLinkRouter`,
   `TrapezioDeepLinkMatch`, `TrapezioDeepLinkTarget`, `TrapezioDeepLinkRoute`) with scheme/host
   allowlisting, deterministic specificity ordering (`literal > :param / {param} > * > **`),
