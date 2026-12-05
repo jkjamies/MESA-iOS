@@ -492,6 +492,39 @@ Try it in the `Counter` sample app on the iOS Simulator:
 xcrun simctl openurl booted "mesa://summary/42"
 ```
 
+### Tabs & Nested Navigation
+
+Use `TrapezioTabHost` and `TrapezioTabCoordinator` to host independent, lazily initialized per-tab navigation stacks inside a SwiftUI `TabView`:
+
+```swift
+enum AppTab: TrapezioTab {
+    case home
+    case settings
+
+    var rootScreen: any TrapezioScreen {
+        switch self {
+        case .home: CounterScreen(initialValue: 0)
+        case .settings: SettingsScreen()
+        }
+    }
+}
+
+let coordinator = TrapezioTabCoordinator(initialTab: AppTab.home)
+
+TrapezioTabHost(
+    coordinator: coordinator,
+    registry: registry,
+    deepLinkRouter: deepLinks
+) { tab in
+    Label(tab == .home ? "Home" : "Settings", systemImage: tab == .home ? "house" : "gear")
+}
+```
+
+- **Lazy & isolated:** Each tab's `NavigationStack` and modal overlay host are created on first visit and stored outside observation tracking, so pushing inside one tab never invalidates sibling tabs.
+- **Reselect-to-root:** Re-tapping the currently selected tab pops its stack and active overlay to root by default (`popToRootOnReselect: true`).
+- **Cross-tab deep links:** Return `.tab(AppTab.settings, target: .stack([...]))` or `.tab(AppTab.settings, target: .overlay(...))` from `TrapezioDeepLinkRouter`.
+- **SwiftUI nesting rules:** Mount sibling `TrapezioNavigationHost` stacks inside `TabView`, modal flows (`present(..., withNavigationStack: true)`), or `NavigationSplitView` detail panes — never nest a `NavigationStack` inside another `NavigationStack`.
+
 ### Navigation Result Passing
 
 `TrapezioNavigationResult` is a marker protocol (`Sendable`) that result types must conform to:

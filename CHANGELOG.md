@@ -8,6 +8,9 @@ changes ship in minor releases.
 
 ### Added
 
+- Tab navigation and nested flows in `TrapezioNavigation` (`TrapezioTab`, `TrapezioTabCoordinator`,
+  `TrapezioTabHost`) with lazy, isolated per-tab sibling `NavigationStack`s, reselect-to-root
+  (`popToRootOnReselect`), and cross-tab deep link composition (`TrapezioDeepLinkTarget.tab(_:target:)`).
 - Modal overlays and multi-step modal flows in `TrapezioNavigation` (`TrapezioPresentationStyle`,
   `TrapezioSheetOptions`, `TrapezioNavigator.present(_:style:withNavigationStack:)`,
   `TrapezioDeepLinkTarget.overlay`), unified `dismiss()` / `popWithResult(key:result:)` across
