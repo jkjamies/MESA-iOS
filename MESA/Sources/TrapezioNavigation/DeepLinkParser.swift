@@ -83,11 +83,8 @@ internal func parseDeepLinkURL(_ url: URL) -> ParsedDeepLinkURL? {
 }
 
 internal func compilePathPattern(_ pattern: String) -> [PathSegment] {
-    let rawSegments = pattern
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-        .split(separator: "/")
-        .map(String.init)
-        .filter { !$0.isEmpty }
+    let trimmed = pattern.trimmingCharacters(in: .whitespacesAndNewlines)
+    let rawSegments = trimmed.split(separator: "/").map(String.init).filter { !$0.isEmpty }
 
     var compiled: [PathSegment] = []
     compiled.reserveCapacity(rawSegments.count)
