@@ -24,6 +24,23 @@ struct ContentView: View {
         $0.register(SummaryFactory())
     }
 
+    static let deepLinkRouter = TrapezioDeepLinkRouter {
+        $0.allowSchemes(["mesa", "https"])
+        $0.allowHosts(["mesa.app"])
+
+        $0.register("counter") { _ in
+            .stack([CounterScreen(initialValue: 0)])
+        }
+        $0.register("counter/:initialValue") { match in
+            guard let initialValue = match.intParam("initialValue") else { return nil }
+            return .stack([CounterScreen(initialValue: initialValue)])
+        }
+        $0.register("summary/:value") { match in
+            guard let value = match.intParam("value") else { return nil }
+            return .stack([CounterScreen(initialValue: 0), SummaryScreen(value: value)])
+        }
+    }
+
     var body: some View {
         TrapezioNavigationHost(
             root: CounterScreen(initialValue: 0),
@@ -36,7 +53,8 @@ struct ContentView: View {
                         print("App Interop: Alert requested - \(message)")
                     }
                 }
-            }
+            },
+            deepLinkRouter: Self.deepLinkRouter
         )
     }
 }

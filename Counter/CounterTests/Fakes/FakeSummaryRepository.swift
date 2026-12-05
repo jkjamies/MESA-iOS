@@ -71,9 +71,11 @@ final class FakeSummaryRepository: SummaryRepository, @unchecked Sendable {
 final class FakeNavigator: TrapezioNavigator {
     private(set) var dismissCount = 0
     private(set) var navigatedScreens: [any TrapezioScreen] = []
+    private(set) var lastStack: [any TrapezioScreen] = []
     private var results: [String: any TrapezioNavigationResult] = [:]
 
     func goTo(_ screen: any TrapezioScreen) { navigatedScreens.append(screen) }
+    func setStack(_ screens: [any TrapezioScreen]) { lastStack = screens }
     func dismiss() { dismissCount += 1 }
     func dismissToRoot() { results.removeAll() }
     func dismissTo(_ screen: any TrapezioScreen) {}

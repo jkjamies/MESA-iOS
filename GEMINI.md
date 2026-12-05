@@ -290,10 +290,12 @@ graph LR
 ```
 
 ### Navigation (`TrapezioNavigation`)
-*   **`TrapezioNavigationHost`**: SwiftUI host owning a `NavigationStack`. Accepts a root `TrapezioScreen` and either a `TrapezioRegistry` (`TrapezioNavigationHost(root:registry:onInterop:)`) or a builder closure `(screen, navigator, interop) -> View`.
+*   **`TrapezioNavigationHost`**: SwiftUI host owning a `NavigationStack`. Accepts a root `TrapezioScreen`, either a `TrapezioRegistry` or a builder closure `(screen, navigator, interop) -> View`, and optional `deepLinkRouter: TrapezioDeepLinkRouter?` + `onUnmatchedDeepLink: (@MainActor (URL) -> Void)?` wired to `.onOpenURL`.
 *   **`TrapezioRegistry` & `TrapezioScreenFactory`**: Type-safe screen-to-factory registry so apps can register feature factories (`TrapezioScreenFactory` conformers or closures) without a monolithic `switch` statement. Supports an optional `onMissingScreen` fallback and logs a fault on unregistered screen types.
+*   **`TrapezioDeepLinkRouter`, `TrapezioDeepLinkMatch`, `TrapezioDeepLinkTarget`, `TrapezioDeepLinkRoute`**: Pre-compiled, zero-regex path-segment deep link router (`literal > :param / {param} > * > **`). Enforces scheme/host allowlists before matching, treats custom-scheme URL hosts (e.g., `mesa://summary/42`) as the first path segment unless listed in `allowHosts`, supports modular `TrapezioDeepLinkRoute` conformers, and produces `.stack([any TrapezioScreen], append: Bool)` targets. Never logs raw URLs unredacted.
 *   **`TrapezioNavigator`**: `@MainActor` protocol for navigation requests:
     *   `goTo(_ screen:)` — push a screen. Ignored when that screen is already on top of the stack (including the root screen when the path is empty), so a double tap cannot push twice.
+    *   `setStack(_ screens:)` — replace the stack with a synthetic backstack (`screens.first` as root; preserves root entry identity when unchanged, discards results for removed entries, no-op when empty).
     *   `dismiss()` — pop the current screen.
     *   `dismissToRoot()` — pop to root.
     *   `dismissTo(_ screen:)` — pop back to a specific screen.

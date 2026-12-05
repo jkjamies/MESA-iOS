@@ -34,14 +34,20 @@ public struct TrapezioNavigationHost: View {
     @State private var navigator: TrapezioStackNavigator
 
     private let builder: @MainActor (any TrapezioScreen, any TrapezioNavigator, any TrapezioInterop) -> AnyView
+    private let deepLinkRouter: TrapezioDeepLinkRouter?
+    private let onUnmatchedDeepLink: (@MainActor (URL) -> Void)?
 
     /// - Parameters:
     ///   - root: Root screen for the navigation stack.
     ///   - onInterop: Called when a feature emits a custom interop event.
+    ///   - deepLinkRouter: Optional router invoked via `.onOpenURL` to resolve incoming deep links.
+    ///   - onUnmatchedDeepLink: Optional callback invoked when `deepLinkRouter` does not match an incoming URL.
     ///   - builder: Renders a screen into a view. The provided navigator is owned by this host.
     public init<Content: View>(
         root: any TrapezioScreen,
         onInterop: InteropHandler? = nil,
+        deepLinkRouter: TrapezioDeepLinkRouter? = nil,
+        onUnmatchedDeepLink: (@MainActor (URL) -> Void)? = nil,
         @ViewBuilder builder:
             @escaping @MainActor (
                 _ screen: any TrapezioScreen,
@@ -50,6 +56,8 @@ public struct TrapezioNavigationHost: View {
             ) -> Content
     ) {
         _navigator = State(wrappedValue: TrapezioStackNavigator(root: root, onInterop: onInterop))
+        self.deepLinkRouter = deepLinkRouter
+        self.onUnmatchedDeepLink = onUnmatchedDeepLink
         self.builder = {
             (screen: any TrapezioScreen, navigator: any TrapezioNavigator, interop: any TrapezioInterop) -> AnyView in
             AnyView(builder(screen, navigator, interop))
@@ -62,12 +70,18 @@ public struct TrapezioNavigationHost: View {
     ///   - root: Root screen for the navigation stack.
     ///   - registry: Registry mapping concrete screen types to their view factories.
     ///   - onInterop: Called when a feature emits a custom interop event.
+    ///   - deepLinkRouter: Optional router invoked via `.onOpenURL` to resolve incoming deep links.
+    ///   - onUnmatchedDeepLink: Optional callback invoked when `deepLinkRouter` does not match an incoming URL.
     public init(
         root: any TrapezioScreen,
         registry: TrapezioRegistry,
-        onInterop: InteropHandler? = nil
+        onInterop: InteropHandler? = nil,
+        deepLinkRouter: TrapezioDeepLinkRouter? = nil,
+        onUnmatchedDeepLink: (@MainActor (URL) -> Void)? = nil
     ) {
         _navigator = State(wrappedValue: TrapezioStackNavigator(root: root, onInterop: onInterop))
+        self.deepLinkRouter = deepLinkRouter
+        self.onUnmatchedDeepLink = onUnmatchedDeepLink
         self.builder = { screen, navigator, interop in
             registry.view(for: screen, navigator: navigator, interop: interop)
         }
@@ -80,13 +94,17 @@ public struct TrapezioNavigationHost: View {
                     builder(anyScreen.base, navigator, navigator.interop)
                 }
         }
+        .onOpenURL { url in
+            guard let deepLinkRouter else { return }
+            if !deepLinkRouter.handle(url, navigator: navigator) {
+                onUnmatchedDeepLink?(url)
+            }
+        }
     }
 
     private var rootView: some View {
-        if let root = navigator.root {
-            return builder(root, navigator, navigator.interop)
-        }
-        return AnyView(EmptyView())
+        builder(navigator.rootEntry.base, navigator, navigator.interop)
+            .id(navigator.rootEntry.id)
     }
 }
 
@@ -122,8 +140,7 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
         }
     }
 
-    @ObservationIgnored
-    internal let rootEntry: TrapezioAnyScreen
+    internal private(set) var rootEntry: TrapezioAnyScreen
 
     internal var root: (any TrapezioScreen)? {
         rootEntry.base
@@ -168,6 +185,14 @@ internal final class TrapezioStackNavigator: TrapezioNavigator {
             return
         }
         path.append(TrapezioAnyScreen(screen))
+    }
+
+    internal func setStack(_ screens: [any TrapezioScreen]) {
+        guard let newRoot = screens.first else { return }
+        if AnyHashable(rootEntry.base) != AnyHashable(newRoot) {
+            rootEntry = TrapezioAnyScreen(newRoot)
+        }
+        path = screens.dropFirst().map { TrapezioAnyScreen($0) }
     }
 
     internal func dismiss() {

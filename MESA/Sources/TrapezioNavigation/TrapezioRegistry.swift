@@ -64,7 +64,8 @@ public protocol TrapezioScreenFactory {
 
 /// Maps concrete ``TrapezioScreen`` types to view factories.
 ///
-/// Pass a configured registry to ``TrapezioNavigationHost/init(root:registry:onInterop:)``
+/// Pass a configured registry to
+/// ``TrapezioNavigationHost/init(root:registry:onInterop:deepLinkRouter:onUnmatchedDeepLink:)``
 /// to decouple the navigation host from individual feature factories:
 ///
 /// ```swift
