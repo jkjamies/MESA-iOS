@@ -36,19 +36,29 @@ extension TrapezioTab {
 /// Coordinates tab selection, lazy per-tab navigation stacks, reselect-to-root behavior, and
 /// cross-tab deep link routing for ``TrapezioTabHost``.
 ///
-/// Each tab's navigation stack is created lazily on first visit and stored outside observation
-/// tracking so pushing or presenting inside one tab never invalidates sibling tabs.
+/// Store this coordinator in `@State` (or a long-lived app container) so its per-tab stacks
+/// survive SwiftUI view re-evaluations. Each tab's navigation stack is created lazily on first
+/// visit and stored outside observation tracking so pushing or presenting inside one tab never
+/// invalidates sibling tabs.
 @MainActor
 @Observable
 public final class TrapezioTabCoordinator<Tab: TrapezioTab> {
 
-    /// The currently active tab.
-    public var selectedTab: Tab
+    /// The currently active tab. Use ``select(_:)`` to switch tabs so lazy initialization and
+    /// reselect-to-root invariants stay intact.
+    public private(set) var selectedTab: Tab
 
     /// Tracks which tabs have been visited so unvisited tabs stay unmounted until first selection.
     internal private(set) var visitedTabs: Set<Tab>
 
-    /// When `true` (default), re-selecting the currently active tab pops its stack to root.
+    /// When `true` (default), re-selecting the currently active tab via ``select(_:)`` pops its
+    /// stack to root.
+    ///
+    /// - Note: Stock SwiftUI `TabView` delegates tab-bar taps to the platform control. On iOS,
+    ///   `UITabBarController` pops the active `NavigationStack` on re-tap natively even when this
+    ///   flag is `false`. On macOS (and iPadOS floating tab bars), `TabView` may not invoke the
+    ///   selection binding setter when re-selecting the active tab; calling ``select(_:)``
+    ///   programmatically always honors this flag.
     @ObservationIgnored
     public let popToRootOnReselect: Bool
 
@@ -100,23 +110,41 @@ public final class TrapezioTabCoordinator<Tab: TrapezioTab> {
 
     /// Applies `target` to the appropriate tab (switching tabs for `.tab` targets) and returns
     /// `true` when navigation state was updated.
+    ///
+    /// Validates the resolved tab and nested target before mutating selection so invalid targets
+    /// (such as an unrecognized tab type or an empty `.stack([])`) leave selection unchanged.
     @discardableResult
     public func handle(_ target: TrapezioDeepLinkTarget) -> Bool {
-        switch target {
-        case .tab(let rawTab, let nestedTarget):
-            guard let tab = rawTab as? Tab else {
-                tabLogger.warning("Deep link targeted an unrecognized tab type.")
-                return false
-            }
-            visitedTabs.insert(tab)
-            selectedTab = tab
-            if let nestedTarget {
-                return applyDeepLinkTarget(nestedTarget, to: stackNavigator(for: tab))
-            }
-            return true
-        case .stack, .overlay:
-            return applyDeepLinkTarget(target, to: stackNavigator(for: selectedTab))
+        guard let resolved = resolveTabTarget(target) else {
+            return false
         }
+
+        let targetTab = resolved.tab ?? selectedTab
+        let wasVisited = visitedTabs.contains(targetTab)
+
+        if let explicitTab = resolved.tab {
+            visitedTabs.insert(explicitTab)
+            selectedTab = explicitTab
+        }
+
+        guard let leafTarget = resolved.leaf else {
+            return true
+        }
+
+        let nav = stackNavigator(for: targetTab)
+        if !wasVisited,
+            case .overlay(let screen, let style, let withNavigationStack) = leafTarget
+        {
+            // Defer overlay presentation by one main-actor turn so SwiftUI mounts the newly
+            // visited tab's NavigationStack into the window hierarchy before presenting.
+            nav.scheduleDeferredOverlay(
+                screen,
+                style: style,
+                withNavigationStack: withNavigationStack
+            )
+            return true
+        }
+        return applyDeepLinkTarget(leafTarget, to: nav)
     }
 
     /// Resolves `url` using `router` and applies the resulting target to this tab coordinator.
@@ -137,6 +165,32 @@ public final class TrapezioTabCoordinator<Tab: TrapezioTab> {
         navigators[tab] = created
         return created
     }
+
+    private func resolveTabTarget(
+        _ target: TrapezioDeepLinkTarget
+    ) -> (tab: Tab?, leaf: TrapezioDeepLinkTarget?)? {
+        var resolvedTab: Tab?
+        var current: TrapezioDeepLinkTarget? = target
+
+        while let active = current {
+            switch active {
+            case .tab(let rawTab, let nestedTarget):
+                guard let tab = rawTab as? Tab else {
+                    tabLogger.warning("Deep link targeted an unrecognized tab type.")
+                    return nil
+                }
+                resolvedTab = tab
+                current = nestedTarget
+            case .stack(let screens, _):
+                guard !screens.isEmpty else { return nil }
+                return (tab: resolvedTab, leaf: active)
+            case .overlay:
+                return (tab: resolvedTab, leaf: active)
+            }
+        }
+
+        return resolvedTab != nil ? (tab: resolvedTab, leaf: nil) : nil
+    }
 }
 
 /// A SwiftUI tab shell that hosts an independent, lazily initialized ``TrapezioNavigationHost``
@@ -144,14 +198,17 @@ public final class TrapezioTabCoordinator<Tab: TrapezioTab> {
 ///
 /// Each tab owns a sibling `NavigationStack` (never nested stacks) so switching tabs preserves
 /// every tab's independent history and overlays without cross-tab invalidation.
+///
+/// Own the ``TrapezioTabCoordinator`` in `@State` (or an app-scoped container) and pass it into
+/// this view so tab state persists across view re-evaluations.
 public struct TrapezioTabHost<Tab: TrapezioTab, TabItem: View>: View {
 
-    @Bindable private var coordinator: TrapezioTabCoordinator<Tab>
+    private let coordinator: TrapezioTabCoordinator<Tab>
     private let tabs: [Tab]
     private let builder: TrapezioScreenViewBuilder
     private let deepLinkRouter: TrapezioDeepLinkRouter?
     private let onUnmatchedDeepLink: (@MainActor (URL) -> Void)?
-    private let tabItem: (Tab) -> TabItem
+    private let tabItem: @MainActor (Tab) -> TabItem
 
     /// Creates a tab host backed by a ``TrapezioRegistry``.
     ///
@@ -168,7 +225,7 @@ public struct TrapezioTabHost<Tab: TrapezioTab, TabItem: View>: View {
         registry: TrapezioRegistry,
         deepLinkRouter: TrapezioDeepLinkRouter? = nil,
         onUnmatchedDeepLink: (@MainActor (URL) -> Void)? = nil,
-        @ViewBuilder tabItem: @escaping (Tab) -> TabItem
+        @ViewBuilder tabItem: @escaping @MainActor (Tab) -> TabItem
     ) {
         self.coordinator = coordinator
         self.tabs = tabs
@@ -192,7 +249,7 @@ public struct TrapezioTabHost<Tab: TrapezioTab, TabItem: View>: View {
                 _ navigator: any TrapezioNavigator,
                 _ interop: any TrapezioInterop
             ) -> Content,
-        @ViewBuilder tabItem: @escaping (Tab) -> TabItem
+        @ViewBuilder tabItem: @escaping @MainActor (Tab) -> TabItem
     ) {
         self.coordinator = coordinator
         self.tabs = tabs

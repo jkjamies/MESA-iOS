@@ -96,12 +96,18 @@ public protocol TrapezioNavigator: AnyObject {
 }
 
 extension TrapezioNavigator {
-    /// Presents `screen` as a modal overlay using default options (`.sheet()`, single screen).
-    public func present(
-        _ screen: any TrapezioScreen,
-        style: TrapezioPresentationStyle = .sheet(),
-        withNavigationStack: Bool = false
-    ) {
-        present(screen, style: style, withNavigationStack: withNavigationStack)
+    /// Presents `screen` as a single-screen modal sheet using default options.
+    public func present(_ screen: any TrapezioScreen) {
+        present(screen, style: .sheet(), withNavigationStack: false)
+    }
+
+    /// Presents `screen` as a single-screen modal overlay with the given `style`.
+    public func present(_ screen: any TrapezioScreen, style: TrapezioPresentationStyle) {
+        present(screen, style: style, withNavigationStack: false)
+    }
+
+    /// Presents `screen` as a modal sheet, optionally wrapped in an isolated navigation stack.
+    public func present(_ screen: any TrapezioScreen, withNavigationStack: Bool) {
+        present(screen, style: .sheet(), withNavigationStack: withNavigationStack)
     }
 }

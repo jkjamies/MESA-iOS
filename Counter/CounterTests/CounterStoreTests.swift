@@ -109,4 +109,52 @@ final class CounterStoreTests: XCTestCase {
             XCTFail("Wrong event type")
         }
     }
+
+    func test_presentSummarySheet_presentsSummaryAsSheet() {
+        let navigator = RecordingNavigator()
+        let sheetStore = CounterStore(
+            screen: CounterScreen(initialValue: 10),
+            divideUsecase: FakeDivideUsecase(),
+            navigator: navigator,
+            interop: interop
+        )
+
+        sheetStore.handle(event: .presentSummarySheet)
+
+        XCTAssertEqual(navigator.presentedScreens.count, 1)
+        XCTAssertEqual(navigator.presentedScreens.first as? SummaryScreen, SummaryScreen(value: 10))
+        XCTAssertEqual(
+            navigator.presentedStyles.first,
+            .sheet(TrapezioSheetOptions(detents: [.medium, .large]))
+        )
+        XCTAssertEqual(navigator.presentedWithNavStack.first, false)
+    }
+}
+
+@MainActor
+private final class RecordingNavigator: TrapezioNavigator {
+    var presentedScreens: [any TrapezioScreen] = []
+    var presentedStyles: [TrapezioPresentationStyle] = []
+    var presentedWithNavStack: [Bool] = []
+
+    func goTo(_ screen: any TrapezioScreen) {}
+    func setStack(_ screens: [any TrapezioScreen]) {}
+
+    func present(
+        _ screen: any TrapezioScreen,
+        style: TrapezioPresentationStyle,
+        withNavigationStack: Bool
+    ) {
+        presentedScreens.append(screen)
+        presentedStyles.append(style)
+        presentedWithNavStack.append(withNavigationStack)
+    }
+
+    func dismiss() {}
+    func dismissToRoot() {}
+    func dismissTo(_ screen: any TrapezioScreen) {}
+    func popWithResult<R: TrapezioNavigationResult>(key: String, result: R) {}
+    func consumeResult(forKey key: String) -> (any TrapezioNavigationResult)? { nil }
+    func consumeResult<R: TrapezioNavigationResult>(forKey key: String, as type: R.Type) -> R? { nil }
+    func clearResults() {}
 }

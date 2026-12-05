@@ -75,6 +75,19 @@ public struct TrapezioDeepLinkMatch: Sendable {
     public func intQuery(_ name: String) -> Int? {
         query(name).flatMap(Int.init)
     }
+
+    /// Returns the first query parameter value for `name` parsed as a `Bool`, or `nil` if absent or invalid.
+    public func boolQuery(_ name: String) -> Bool? {
+        guard let raw = query(name)?.lowercased() else { return nil }
+        switch raw {
+        case "true":
+            return true
+        case "false":
+            return false
+        default:
+            return nil
+        }
+    }
 }
 
 /// The navigation outcome produced when a ``TrapezioDeepLinkRouter`` matches a URL.
@@ -99,7 +112,7 @@ public indirect enum TrapezioDeepLinkTarget {
     /// Handled by ``TrapezioTabCoordinator`` and ``TrapezioTabHost``. If handled by a
     /// single-stack ``TrapezioNavigator`` without a tab host, any nested `target` is applied
     /// directly.
-    case tab(any Hashable, target: TrapezioDeepLinkTarget? = nil)
+    case tab(any TrapezioTab, target: TrapezioDeepLinkTarget? = nil)
 }
 
 /// Declarative route definition suitable for modular feature registration.
@@ -136,6 +149,9 @@ public protocol TrapezioDeepLinkRoute {
 /// For non-`http`/`https` custom schemes (such as `mesa://summary/42`), the URL host
 /// (`summary`) is automatically treated as the first path segment unless it appears in
 /// ``allowHosts(_:)``, so a single route template handles both custom schemes and Universal Links.
+///
+/// - Important: Always pair `http`/`https` in ``allowSchemes(_:)`` with explicit domains in
+///   ``allowHosts(_:)`` so arbitrary web origins cannot match routes.
 @MainActor
 public struct TrapezioDeepLinkRouter {
 
@@ -161,20 +177,31 @@ public struct TrapezioDeepLinkRouter {
     }
 
     /// Restricts matching to URLs whose scheme is in `schemes` (case-insensitive).
+    ///
+    /// Blank entries are ignored. When allowing `http` or `https`, always configure
+    /// ``allowHosts(_:)`` as well.
     public mutating func allowSchemes(_ schemes: [String]) {
         for scheme in schemes {
-            allowedSchemes.insert(scheme.lowercased())
+            let normalized = scheme.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if !normalized.isEmpty {
+                allowedSchemes.insert(normalized)
+            }
         }
     }
 
     /// Restricts web (`http`/`https`) matching to URLs whose host is in `hosts` (case-insensitive).
     public mutating func allowHosts(_ hosts: [String]) {
         for host in hosts {
-            allowedHosts.insert(host.lowercased())
+            let normalized = host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if !normalized.isEmpty {
+                allowedHosts.insert(normalized)
+            }
         }
     }
 
     /// Registers a route for `pattern` backed by `resolver`.
+    ///
+    /// - Precondition: A catch-all `**` segment, if present, must appear only as the final segment.
     public mutating func register(
         _ pattern: String,
         resolver: @escaping @MainActor (TrapezioDeepLinkMatch) -> TrapezioDeepLinkTarget?
@@ -260,8 +287,8 @@ public struct TrapezioDeepLinkRouter {
 
     private func effectivePathSegments(for parsed: ParsedDeepLinkURL) -> [String] {
         let isWebScheme = parsed.scheme == "http" || parsed.scheme == "https"
-        if !isWebScheme, !parsed.host.isEmpty, !allowedHosts.contains(parsed.host) {
-            return [parsed.host] + parsed.pathSegments
+        if !isWebScheme, !parsed.rawHost.isEmpty, !allowedHosts.contains(parsed.host) {
+            return [parsed.rawHost] + parsed.pathSegments
         }
         return parsed.pathSegments
     }
@@ -273,6 +300,7 @@ internal func applyDeepLinkTarget(_ target: TrapezioDeepLinkTarget, to navigator
     case .stack(let screens, let append):
         guard !screens.isEmpty else { return false }
         if append {
+            (navigator as? TrapezioStackNavigator)?.dismissAllOverlays()
             for screen in screens {
                 navigator.goTo(screen)
             }

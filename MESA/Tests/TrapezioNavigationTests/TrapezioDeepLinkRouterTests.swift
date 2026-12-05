@@ -277,4 +277,143 @@ struct TrapezioDeepLinkRouterTests {
         #expect(handled == false)
         #expect(nav.path.isEmpty)
     }
+
+    @Test("Specificity comparator is strictly transitive across all permutations of exact, wildcard, and rest routes")
+    @MainActor func specificityOrderingIsTransitive() {
+        let permutations: [[String]] = [
+            ["docs", "docs/*", "docs/api/**"],
+            ["docs", "docs/api/**", "docs/*"],
+            ["docs/*", "docs", "docs/api/**"],
+            ["docs/*", "docs/api/**", "docs"],
+            ["docs/api/**", "docs", "docs/*"],
+            ["docs/api/**", "docs/*", "docs"],
+        ]
+
+        for order in permutations {
+            let router = TrapezioDeepLinkRouter { builder in
+                for pattern in order {
+                    builder.register(pattern) { _ in
+                        .stack([DocsScreen(segments: [pattern])])
+                    }
+                }
+            }
+
+            if case .stack(let exact, _) = router.resolve("mesa://docs") {
+                #expect(AnyHashable(exact[0]) == AnyHashable(DocsScreen(segments: ["docs"])))
+            } else {
+                Issue.record("Expected exact 'docs' match for order \(order)")
+            }
+
+            if case .stack(let wildcard, _) = router.resolve("mesa://docs/guide") {
+                #expect(AnyHashable(wildcard[0]) == AnyHashable(DocsScreen(segments: ["docs/*"])))
+            } else {
+                Issue.record("Expected wildcard 'docs/*' match for order \(order)")
+            }
+
+            if case .stack(let rest, _) = router.resolve("mesa://docs/api/v1/users") {
+                #expect(AnyHashable(rest[0]) == AnyHashable(DocsScreen(segments: ["docs/api/**"])))
+            } else {
+                Issue.record("Expected catch-all 'docs/api/**' match for order \(order)")
+            }
+        }
+    }
+
+    @Test("Custom-scheme host preserves original casing when promoted to first path segment")
+    @MainActor func customSchemeHostPreservesCasing() {
+        var capturedUser: String?
+        let router = TrapezioDeepLinkRouter {
+            $0.allowSchemes(["mesa"])
+            $0.register("MyProfile/:id") { match in
+                guard let id = match.intParam("id") else { return nil }
+                return .stack([FakeScreenC(id: id)])
+            }
+            $0.register(":handle") { match in
+                capturedUser = match.param("handle")
+                return .stack([FakeScreenB()])
+            }
+        }
+
+        if case .stack(let profile, _) = router.resolve("mesa://MyProfile/7") {
+            #expect(AnyHashable(profile[0]) == AnyHashable(FakeScreenC(id: 7)))
+        } else {
+            Issue.record("Expected case-sensitive literal match for custom-scheme host")
+        }
+
+        #expect(router.resolve("mesa://Alice_42") != nil)
+        #expect(capturedUser == "Alice_42")
+    }
+
+    @Test("Rejects URLs with embedded authority credentials to prevent host spoofing")
+    @MainActor func rejectsAuthorityCredentials() {
+        let router = TrapezioDeepLinkRouter {
+            $0.allowSchemes(["https"])
+            $0.allowHosts(["mesa.app"])
+            $0.register("summary/:value") { match in
+                guard let value = match.intParam("value") else { return nil }
+                return .stack([FakeScreenC(id: value)])
+            }
+        }
+
+        #expect(router.resolve("https://evil.example@mesa.app/summary/42") == nil)
+        #expect(router.resolve("https://user:pass@mesa.app/summary/42") == nil)
+        #expect(router.resolve("https://mesa.app/summary/42") != nil)
+    }
+
+    @Test("Preserves interior empty path segments instead of silently collapsing them")
+    @MainActor func preservesInteriorEmptyPathSegments() {
+        let router = TrapezioDeepLinkRouter {
+            $0.allowSchemes(["https"])
+            $0.allowHosts(["mesa.app"])
+            $0.register("summary/:value") { match in
+                guard let value = match.intParam("value") else { return nil }
+                return .stack([FakeScreenC(id: value)])
+            }
+        }
+
+        #expect(router.resolve("https://mesa.app/summary//42") == nil)
+        #expect(router.resolve("https://mesa.app/summary/42/") != nil)
+    }
+
+    @Test("boolQuery parses case-insensitive true/false and returns nil otherwise")
+    @MainActor func boolQueryParsing() {
+        var trueValue: Bool?
+        var falseValue: Bool?
+        var invalidValue: Bool? = true
+        var missingValue: Bool? = true
+        let router = TrapezioDeepLinkRouter {
+            $0.register("flags") { match in
+                trueValue = match.boolQuery("a")
+                falseValue = match.boolQuery("b")
+                invalidValue = match.boolQuery("c")
+                missingValue = match.boolQuery("missing")
+                return .stack([FakeScreenA()])
+            }
+        }
+
+        #expect(router.resolve("mesa://flags?a=TRUE&b=false&c=yes") != nil)
+        #expect(trueValue == true)
+        #expect(falseValue == false)
+        #expect(invalidValue == nil)
+        #expect(missingValue == nil)
+    }
+
+    @Test("handle with append dismisses active overlays before pushing screens")
+    @MainActor func handleAppendDismissesActiveOverlays() throws {
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+        nav.present(FakeScreenB(), style: .sheet(), withNavigationStack: false)
+        #expect(nav.activeOverlay != nil)
+
+        let router = TrapezioDeepLinkRouter {
+            $0.register("detail/:id") { match in
+                guard let id = match.intParam("id") else { return nil }
+                return .stack([FakeScreenC(id: id)], append: true)
+            }
+        }
+
+        let url = try #require(URL(string: "mesa://detail/12"))
+        #expect(router.handle(url, navigator: nav) == true)
+        #expect(nav.activeOverlay == nil)
+        #expect(nav.path.count == 1)
+        #expect(AnyHashable(nav.path[0].base) == AnyHashable(FakeScreenC(id: 12)))
+    }
 }
