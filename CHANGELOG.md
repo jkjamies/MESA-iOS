@@ -8,6 +8,12 @@ changes ship in minor releases.
 
 ### Added
 
+- Declarative path-segment deep linking in `TrapezioNavigation` (`TrapezioDeepLinkRouter`,
+  `TrapezioDeepLinkMatch`, `TrapezioDeepLinkTarget`, `TrapezioDeepLinkRoute`) with scheme/host
+  allowlisting, deterministic specificity ordering (`literal > :param / {param} > * > **`),
+  `.onOpenURL` integration on `TrapezioNavigationHost`, `TrapezioNavigator.setStack(_:)` for
+  synthetic backstacks, `NavigationEvent.setStack` in `TrapezioTest`, and `mesa://` sample routes
+  in `Counter`.
 - Generated DocC API documentation for `Trapezio`, `TrapezioNavigation`, `Strata`, and
   `TrapezioTest` via `scripts/build-docs.sh` and `.github/workflows/docs.yml`, published to GitHub
   Pages on every push to `main`.

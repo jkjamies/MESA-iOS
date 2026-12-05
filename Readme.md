@@ -42,7 +42,7 @@ flowchart LR
 | Module | Purpose | Key Components |
 |:---|:---|:---|
 | **Trapezio** | Core MVI/UDF primitives | `TrapezioStore`, `TrapezioState`, `TrapezioScreen`, `TrapezioUI`, `TrapezioContainer`, `TrapezioInterop`, `TrapezioMessage` |
-| **TrapezioNavigation** | Type-safe Navigation | `TrapezioNavigator`, `TrapezioNavigationHost` |
+| **TrapezioNavigation** | Type-safe Navigation | `TrapezioNavigator`, `TrapezioNavigationHost`, `TrapezioRegistry`, `TrapezioDeepLinkRouter` |
 | **Strata** | Clean Architecture & Logic | `StrataInteractor`, `StrataSubjectInteractor`, `StrataResult`, `StrataException`, `StrataExecutionException`, `StrataTimeoutException`, `strataLaunch`, `strataLaunchInterop`, `strataLaunchMain`, `strataLaunchWithResult`, `strataCollect`, `strataRunCatching` |
 | **TrapezioTest** | Test Utilities | `FakeTrapezioNavigator`, `TestEventSink`, `NavigationEvent`, `TrapezioStore.test()`, `TrapezioStore.awaitState()` |
 
@@ -432,6 +432,7 @@ TrapezioNavigationHost(root: CounterScreen(initialValue: 0), registry: registry)
 | Method | Description |
 |:---|:---|
 | `goTo(_ screen:)` | Push a screen onto the navigation stack. Ignored when that screen is already on top (including at root), so a double tap cannot push twice |
+| `setStack(_ screens:)` | Replace the navigation stack with a synthetic backstack (`screens.first` as root; preserves root identity when unchanged and prunes stale results) |
 | `dismiss()` | Pop the current screen (and discard any unconsumed results belonging to it) |
 | `dismissToRoot()` | Pop to the root of the stack and clear unconsumed results |
 | `dismissTo(_ screen:)` | Pop back to a specific screen (discarding results for skipped entries) |
@@ -439,6 +440,39 @@ TrapezioNavigationHost(root: CounterScreen(initialValue: 0), registry: registry)
 | `consumeResult(forKey:)` | Consume and return a pending result for the current backstack entry (single-consumption) |
 | `consumeResult(forKey:as:)` | Type-safe convenience to consume and cast a result for the current entry |
 | `clearResults()` | Remove all unconsumed results across all entries |
+
+### Deep Linking
+
+Configure a pre-compiled `TrapezioDeepLinkRouter` once and pass it to `TrapezioNavigationHost` to handle incoming URLs via `.onOpenURL`:
+
+```swift
+let deepLinks = TrapezioDeepLinkRouter {
+    $0.allowSchemes(["mesa", "https"])
+    $0.allowHosts(["mesa.app"])
+
+    $0.register("counter") { _ in
+        .stack([CounterScreen(initialValue: 0)])
+    }
+    $0.register("summary/:value") { match in
+        guard let value = match.intParam("value") else { return nil }
+        return .stack([CounterScreen(initialValue: 0), SummaryScreen(value: value)])
+    }
+}
+
+TrapezioNavigationHost(
+    root: CounterScreen(initialValue: 0),
+    registry: registry,
+    deepLinkRouter: deepLinks
+)
+```
+
+Routes are compiled once into path-segment matchers (`literal > :param / {param} > * > **`) with zero regexes. For non-`http`/`https` custom schemes (such as `mesa://summary/42`), the URL host is automatically treated as the first path segment so a single route template handles both custom schemes and Universal Links. Returning `nil` from a resolver rejects invalid parameters cleanly and falls through to less-specific routes.
+
+Try it in the `Counter` sample app on the iOS Simulator:
+
+```bash
+xcrun simctl openurl booted "mesa://summary/42"
+```
 
 ### Navigation Result Passing
 

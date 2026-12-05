@@ -52,6 +52,20 @@ struct FakeTrapezioNavigatorTests {
         #expect(nav.navigatedScreens.count == 2)
     }
 
+    @Test("setStack records setStack event")
+    @MainActor func setStackRecords() {
+        let nav = FakeTrapezioNavigator()
+        let screens: [any TrapezioScreen] = [TestScreen(name: "A"), TestScreen(name: "B")]
+
+        nav.setStack(screens)
+
+        #expect(
+            nav.events == [
+                .setStack(screens: [AnyHashable(TestScreen(name: "A")), AnyHashable(TestScreen(name: "B"))])
+            ]
+        )
+    }
+
     @Test("dismiss records dismiss event")
     @MainActor func dismissRecords() {
         let nav = FakeTrapezioNavigator()

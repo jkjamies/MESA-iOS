@@ -22,6 +22,7 @@ import Foundation
 /// `TrapezioScreen` conformers, which are `Hashable & Codable` value types.
 public enum NavigationEvent: Equatable, @unchecked Sendable {
     case navigate(screen: AnyHashable)
+    case setStack(screens: [AnyHashable])
     case dismiss
     case dismissToRoot
     case dismissTo(screen: AnyHashable)

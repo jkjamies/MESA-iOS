@@ -30,6 +30,14 @@ public protocol TrapezioNavigator: AnyObject {
     ///   enqueue the destination twice. Pushing the same route again from a deeper screen still works.
     func goTo(_ screen: any TrapezioScreen)
 
+    /// Replaces the current navigation stack with `screens`, where the first element becomes the
+    /// root and any subsequent elements are pushed on top in order.
+    ///
+    /// If `screens` is empty, the call is a no-op. If the new root equals the current root screen,
+    /// the root entry's identity is preserved so it is not unnecessarily rebuilt. Any unconsumed
+    /// results belonging to removed entries are discarded.
+    func setStack(_ screens: [any TrapezioScreen])
+
     // MARK: - Dismissal
 
     /// Dismisses the current active feature.

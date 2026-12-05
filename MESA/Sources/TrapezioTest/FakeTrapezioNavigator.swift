@@ -70,6 +70,12 @@ public final class FakeTrapezioNavigator: TrapezioNavigator {
         continuation.yield(event)
     }
 
+    public func setStack(_ screens: [any TrapezioScreen]) {
+        let event = NavigationEvent.setStack(screens: screens.map { AnyHashable($0) })
+        events.append(event)
+        continuation.yield(event)
+    }
+
     public func dismiss() {
         let event = NavigationEvent.dismiss
         events.append(event)

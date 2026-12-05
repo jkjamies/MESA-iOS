@@ -220,4 +220,23 @@ final class TrapezioHostTests: XCTestCase {
         // FakeDivideUsecase is instant, and the reduce lands back on the main actor.
         XCTAssertEqual(store.state.count, 2)
     }
+
+    func test_deepLinkRouter_resolvesSampleCounterAndSummaryRoutes() throws {
+        let navigator = FakeNavigator()
+        let summaryURL = try XCTUnwrap(URL(string: "mesa://summary/42"))
+        let handled = ContentView.deepLinkRouter.handle(summaryURL, navigator: navigator)
+
+        XCTAssertTrue(handled)
+        XCTAssertEqual(navigator.lastStack.count, 2)
+        XCTAssertEqual(navigator.lastStack[0] as? CounterScreen, CounterScreen(initialValue: 0))
+        XCTAssertEqual(navigator.lastStack[1] as? SummaryScreen, SummaryScreen(value: 42))
+
+        let counterURL = try XCTUnwrap(URL(string: "mesa://counter/7"))
+        XCTAssertTrue(ContentView.deepLinkRouter.handle(counterURL, navigator: navigator))
+        XCTAssertEqual(navigator.lastStack.count, 1)
+        XCTAssertEqual(navigator.lastStack[0] as? CounterScreen, CounterScreen(initialValue: 7))
+
+        let invalidURL = try XCTUnwrap(URL(string: "mesa://summary/not-an-int"))
+        XCTAssertFalse(ContentView.deepLinkRouter.handle(invalidURL, navigator: navigator))
+    }
 }
