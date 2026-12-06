@@ -76,6 +76,10 @@ public protocol TrapezioNavigator: AnyObject {
     /// a no-op and `result` is discarded rather than stranded. Results are scoped to the receiving
     /// entry and discarded automatically if that entry leaves the stack without consuming them.
     ///
+    /// For overlays that do not re-fire SwiftUI `onAppear` on dismissal (sheets, dialogs, and macOS
+    /// full-screen covers), this triggers `TrapezioLifecycle.onNavigationResult()` immediately.
+    /// On iOS, `.fullScreenCover` dismissal re-fires `onAppear()` directly, matching pushed screens.
+    ///
     /// - Parameters:
     ///   - key: Unique key matching the consumer's `consumeResult(forKey:)` call.
     ///   - result: The result data to pass back.

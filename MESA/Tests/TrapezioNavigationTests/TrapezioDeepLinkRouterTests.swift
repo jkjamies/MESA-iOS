@@ -280,6 +280,21 @@ struct TrapezioDeepLinkRouterTests {
 
     @Test("Specificity comparator is strictly transitive across all permutations of exact, wildcard, and rest routes")
     @MainActor func specificityOrderingIsTransitive() {
+        let apiRest = compilePathPattern("docs/api/**")
+        let wildcard = compilePathPattern("docs/*")
+        let exact = compilePathPattern("docs")
+
+        // Verify strict weak ordering directly (reflexivity, antisymmetry, transitivity).
+        #expect(compareRouteSpecificity(apiRest, apiRest) == 0)
+        #expect(compareRouteSpecificity(wildcard, wildcard) == 0)
+        #expect(compareRouteSpecificity(exact, exact) == 0)
+        #expect(compareRouteSpecificity(apiRest, wildcard) < 0)
+        #expect(compareRouteSpecificity(wildcard, exact) < 0)
+        #expect(compareRouteSpecificity(apiRest, exact) < 0)
+        #expect(compareRouteSpecificity(wildcard, apiRest) > 0)
+        #expect(compareRouteSpecificity(exact, wildcard) > 0)
+        #expect(compareRouteSpecificity(exact, apiRest) > 0)
+
         let permutations: [[String]] = [
             ["docs", "docs/*", "docs/api/**"],
             ["docs", "docs/api/**", "docs/*"],
