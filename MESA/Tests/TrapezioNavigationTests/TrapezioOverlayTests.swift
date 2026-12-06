@@ -194,4 +194,87 @@ struct TrapezioOverlayTests {
         #expect(AnyHashable(overlay.screen) == AnyHashable(FakeScreenB()))
         #expect(overlay.style == .sheet(TrapezioSheetOptions(detents: [.medium])))
     }
+
+    @Test("Protocol convenience present overloads forward without recursion")
+    @MainActor func protocolConvenienceOverloadsDoNotRecurse() throws {
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+        let existential: any TrapezioNavigator = nav
+
+        existential.present(FakeScreenB())
+        #expect(nav.activeOverlay?.style == .sheet())
+        #expect(nav.activeOverlay?.withNavigationStack == false)
+        nav.dismiss()
+
+        existential.present(FakeScreenB(), style: .dialog)
+        #expect(nav.activeOverlay?.style == .dialog)
+        #expect(nav.activeOverlay?.withNavigationStack == false)
+        nav.dismiss()
+
+        existential.present(FakeScreenB(), withNavigationStack: true)
+        #expect(nav.activeOverlay?.style == .sheet())
+        #expect(nav.activeOverlay?.withNavigationStack == true)
+    }
+
+    @Test("Single-screen overlay ignores goTo and multi-screen setStack so dismissal cannot trap")
+    @MainActor func singleScreenOverlayIgnoresStackPushes() throws {
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+        nav.present(FakeScreenB(), style: .sheet(), withNavigationStack: false)
+        let overlayNav = try #require(nav.activeOverlay?.navigator)
+
+        overlayNav.goTo(FakeScreenC(id: 1))
+        #expect(overlayNav.path.isEmpty)
+
+        overlayNav.setStack([FakeScreenB(), FakeScreenC(id: 2)])
+        #expect(overlayNav.path.isEmpty)
+
+        overlayNav.dismiss()
+        #expect(nav.activeOverlay == nil)
+    }
+
+    @Test("Modal stack with pushed depth allows presenting its root screen as a nested overlay")
+    @MainActor func modalStackAllowsPresentingRootScreenWhenPushed() throws {
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+        nav.present(FakeScreenB(), style: .sheet(), withNavigationStack: true)
+        let modalNav = try #require(nav.activeOverlay?.navigator)
+        modalNav.goTo(FakeScreenC(id: 1))
+
+        nav.present(FakeScreenB(), style: .dialog, withNavigationStack: false)
+
+        let nested = try #require(modalNav.activeOverlay)
+        #expect(AnyHashable(nested.screen) == AnyHashable(FakeScreenB()))
+        #expect(nested.style == .dialog)
+    }
+
+    @Test("Overlay result delivery bumps only the presenting entry's resultSignal")
+    @MainActor func perEntryResultSignalIsIsolated() throws {
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+        nav.goTo(FakeScreenB())
+        let rootEntry = nav.rootEntry
+        let topEntry = try #require(nav.path.last)
+
+        nav.present(FakeScreenC(id: 1), style: .sheet(), withNavigationStack: false)
+        let overlayNav = try #require(nav.activeOverlay?.navigator)
+        overlayNav.popWithResult(key: "picked", result: FakeNavigationResult(value: "yes"))
+
+        #expect(rootEntry.resultSignal.version == 0)
+        #expect(topEntry.resultSignal.version == 1)
+    }
+
+    @Test("fullScreenCover result delivery matches platform onAppear semantics")
+    @MainActor func fullScreenCoverResultSignalMatchesPlatform() throws {
+        let nav = TrapezioStackNavigator(root: FakeScreenA(), onInterop: nil)
+        nav.present(FakeScreenB(), style: .fullScreenCover, withNavigationStack: false)
+        let overlayNav = try #require(nav.activeOverlay?.navigator)
+
+        overlayNav.popWithResult(key: "done", result: FakeNavigationResult(value: "ok"))
+
+        #expect(nav.activeOverlay == nil)
+        let delivered = nav.consumeResult(forKey: "done", as: FakeNavigationResult.self)
+        #expect(delivered == FakeNavigationResult(value: "ok"))
+        #if os(macOS)
+            #expect(nav.resultVersion(for: nav.rootEntry.id) == 1)
+        #else
+            #expect(nav.resultVersion(for: nav.rootEntry.id) == 0)
+        #endif
+    }
 }

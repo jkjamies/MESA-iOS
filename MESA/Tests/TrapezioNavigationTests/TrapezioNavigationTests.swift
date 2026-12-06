@@ -481,6 +481,7 @@ struct TrapezioRegistryTests {
 // MARK: - TrapezioAnyScreen
 
 @Suite("TrapezioAnyScreen")
+@MainActor
 struct TrapezioAnyScreenTests {
 
     @Test("two wrappers of an equal screen are distinct path entries")

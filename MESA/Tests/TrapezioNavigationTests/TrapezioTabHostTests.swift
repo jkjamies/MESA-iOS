@@ -137,7 +137,7 @@ struct TrapezioTabHostTests {
     }
 
     @Test("Cross-tab deep link can switch tab and open an overlay inside that tab")
-    @MainActor func crossTabDeepLinkOpensOverlay() throws {
+    @MainActor func crossTabDeepLinkOpensOverlay() async throws {
         let coordinator = TrapezioTabCoordinator(initialTab: SampleTab.home)
         let router = TrapezioDeepLinkRouter {
             $0.allowSchemes(["mesa"])
@@ -151,9 +151,25 @@ struct TrapezioTabHostTests {
 
         #expect(handled == true)
         #expect(coordinator.selectedTab == .search)
+        await Task.yield()
         let searchNav = coordinator.stackNavigator(for: .search)
         let overlay = try #require(searchNav.activeOverlay)
         #expect(AnyHashable(overlay.screen) == AnyHashable(FakeScreenC(id: 9)))
+    }
+
+    @Test("Reselecting newly visited tab before deferred overlay runs cancels pending presentation")
+    @MainActor func dismissToRootCancelsPendingDeferredOverlay() async {
+        let coordinator = TrapezioTabCoordinator(initialTab: SampleTab.home)
+
+        let handled = coordinator.handle(
+            .tab(SampleTab.search, target: .overlay(FakeScreenC(id: 9), style: .sheet()))
+        )
+        #expect(handled == true)
+
+        coordinator.select(.search)
+        await Task.yield()
+
+        #expect(coordinator.stackNavigator(for: .search).activeOverlay == nil)
     }
 
     @Test("Deep link targeting wrong tab type returns false without changing selection")
@@ -164,6 +180,49 @@ struct TrapezioTabHostTests {
 
         #expect(handled == false)
         #expect(coordinator.selectedTab == .home)
+    }
+
+    @Test("Deep link with invalid empty nested stack returns false without mutating tab selection")
+    @MainActor func deepLinkWithEmptyNestedStackDoesNotMutateSelection() {
+        let coordinator = TrapezioTabCoordinator(initialTab: SampleTab.home)
+
+        let handled = coordinator.handle(.tab(SampleTab.profile, target: .stack([])))
+
+        #expect(handled == false)
+        #expect(coordinator.selectedTab == .home)
+        #expect(coordinator.hasVisited(.profile) == false)
+    }
+
+    @Test("Nested tab targets unwrap to innermost tab without visiting intermediate tabs")
+    @MainActor func nestedTabTargetsUnwrapCleanly() {
+        let coordinator = TrapezioTabCoordinator(initialTab: SampleTab.home)
+
+        let handled = coordinator.handle(
+            .tab(
+                SampleTab.search,
+                target: .tab(
+                    SampleTab.profile,
+                    target: .stack([FakeScreenC(id: 0), FakeScreenC(id: 5)])
+                )
+            )
+        )
+
+        #expect(handled == true)
+        #expect(coordinator.selectedTab == .profile)
+        #expect(coordinator.hasVisited(.search) == false)
+        #expect(coordinator.hasVisited(.profile) == true)
+        #expect(coordinator.stackNavigator(for: .profile).path.count == 1)
+    }
+
+    @Test("Tab-only deep link switches tab without altering existing stack")
+    @MainActor func tabOnlyDeepLinkSwitchesTab() {
+        let coordinator = TrapezioTabCoordinator(initialTab: SampleTab.home)
+
+        let handled = coordinator.handle(.tab(SampleTab.profile, target: nil))
+
+        #expect(handled == true)
+        #expect(coordinator.selectedTab == .profile)
+        #expect(coordinator.hasVisited(.profile) == true)
     }
 
     @Test("Plain stack deep link applies to currently selected tab")

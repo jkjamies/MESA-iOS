@@ -18,7 +18,10 @@ import Foundation
 
 internal struct ParsedDeepLinkURL: Sendable {
     internal let scheme: String
+    /// Lowercased host for case-insensitive allowlist comparison.
     internal let host: String
+    /// Percent-decoded host preserving original casing for custom-scheme path promotion.
+    internal let rawHost: String
     internal let pathSegments: [String]
     internal let queryParameters: [String: [String]]
 }
@@ -32,11 +35,11 @@ internal enum PathSegment: Equatable, Sendable {
     internal var specificityRank: Int {
         switch self {
         case .literal:
-            return 3
+            return 4
         case .parameter:
-            return 2
+            return 3
         case .wildcard:
-            return 1
+            return 2
         case .rest:
             return 0
         }
@@ -49,23 +52,25 @@ internal struct PathMatchResult: Sendable {
 }
 
 internal func parseDeepLinkURL(_ url: URL) -> ParsedDeepLinkURL? {
-    guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+    guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
         let rawScheme = components.scheme,
         !rawScheme.isEmpty
     else {
         return nil
     }
 
-    let scheme = rawScheme.lowercased()
-    let host = (components.host ?? "").lowercased()
+    // Reject authority credentials (`user:pass@host`) to prevent host-spoofing deep links.
+    if components.user != nil || components.password != nil {
+        return nil
+    }
 
-    // Split the percent-encoded path first so an encoded slash (`%2F`) stays inside its segment.
-    let pathSegments = components.percentEncodedPath
-        .split(separator: "/")
-        .map { rawSegment -> String in
-            let string = String(rawSegment)
-            return string.removingPercentEncoding ?? string
-        }
+    let scheme = rawScheme.lowercased()
+    let rawHost = components.host ?? ""
+    let host = rawHost.lowercased()
+
+    // Split the percent-encoded path first so an encoded slash (`%2F`) stays inside its segment,
+    // while keeping interior empty segments (`//`) intact so they do not silently collapse.
+    let pathSegments = splitEncodedPathSegments(components.percentEncodedPath)
 
     var queryParameters: [String: [String]] = [:]
     if let items = components.queryItems {
@@ -77,9 +82,25 @@ internal func parseDeepLinkURL(_ url: URL) -> ParsedDeepLinkURL? {
     return ParsedDeepLinkURL(
         scheme: scheme,
         host: host,
+        rawHost: rawHost,
         pathSegments: pathSegments,
         queryParameters: queryParameters
     )
+}
+
+private func splitEncodedPathSegments(_ encodedPath: String) -> [String] {
+    var trimmed = encodedPath[...]
+    while trimmed.first == "/" {
+        trimmed = trimmed.dropFirst()
+    }
+    while trimmed.last == "/" {
+        trimmed = trimmed.dropLast()
+    }
+    guard !trimmed.isEmpty else { return [] }
+    return trimmed.split(separator: "/", omittingEmptySubsequences: false).map { rawSegment in
+        let string = String(rawSegment)
+        return string.removingPercentEncoding ?? string
+    }
 }
 
 internal func compilePathPattern(_ pattern: String) -> [PathSegment] {
@@ -88,6 +109,7 @@ internal func compilePathPattern(_ pattern: String) -> [PathSegment] {
 
     var compiled: [PathSegment] = []
     compiled.reserveCapacity(rawSegments.count)
+    var seenParams: Set<String> = []
 
     for (index, raw) in rawSegments.enumerated() {
         if raw == "**" {
@@ -101,10 +123,20 @@ internal func compilePathPattern(_ pattern: String) -> [PathSegment] {
         } else if raw.hasPrefix("{"), raw.hasSuffix("}"), raw.count > 2 {
             let start = raw.index(after: raw.startIndex)
             let end = raw.index(before: raw.endIndex)
-            compiled.append(.parameter(name: String(raw[start..<end])))
+            let name = String(raw[start..<end])
+            precondition(
+                seenParams.insert(name).inserted,
+                "Duplicate parameter name '\(name)' in pattern '\(pattern)'."
+            )
+            compiled.append(.parameter(name: name))
         } else if raw.hasPrefix(":"), raw.count > 1 {
             let start = raw.index(after: raw.startIndex)
-            compiled.append(.parameter(name: String(raw[start...])))
+            let name = String(raw[start...])
+            precondition(
+                seenParams.insert(name).inserted,
+                "Duplicate parameter name '\(name)' in pattern '\(pattern)'."
+            )
+            compiled.append(.parameter(name: name))
         } else {
             compiled.append(.literal(raw))
         }
@@ -133,7 +165,7 @@ internal func matchPathSegments(_ pattern: [PathSegment], actual: [String]) -> P
             guard !candidate.isEmpty else { return nil }
             params[name] = candidate
         case .wildcard:
-            break
+            guard !candidate.isEmpty else { return nil }
         case .rest:
             break
         }
@@ -145,21 +177,26 @@ internal func matchPathSegments(_ pattern: [PathSegment], actual: [String]) -> P
     return PathMatchResult(params: params, remainingPath: [])
 }
 
-/// Compares two compiled patterns by descending specificity (`literal > parameter > wildcard > rest`),
-/// returning a negative value when `first` is more specific than `second`.
+/// Compares two compiled patterns by descending specificity using a provably transitive
+/// lexicographical tuple over segment ranks (`literal(4) > parameter(3) > wildcard(2) >
+/// endOfExactPattern(1) > rest(0)`).
+///
+/// Returns a negative value when `first` is more specific than `second`.
 internal func compareRouteSpecificity(_ first: [PathSegment], _ second: [PathSegment]) -> Int {
-    let minLength = min(first.count, second.count)
-    for index in 0..<minLength {
-        let diff = second[index].specificityRank - first[index].specificityRank
-        if diff != 0 {
-            return diff
+    let maxLength = max(first.count, second.count)
+    for index in 0..<maxLength {
+        let firstRank = specificityRank(for: first, at: index)
+        let secondRank = specificityRank(for: second, at: index)
+        if firstRank != secondRank {
+            return secondRank - firstRank
         }
     }
+    return 0
+}
 
-    let firstHasRest = first.last == .rest
-    let secondHasRest = second.last == .rest
-    if firstHasRest != secondHasRest {
-        return firstHasRest ? 1 : -1
+private func specificityRank(for segments: [PathSegment], at index: Int) -> Int {
+    if index < segments.count {
+        return segments[index].specificityRank
     }
-    return second.count - first.count
+    return segments.last == .rest ? 0 : 1
 }

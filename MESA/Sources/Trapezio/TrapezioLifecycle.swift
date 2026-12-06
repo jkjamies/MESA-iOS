@@ -53,11 +53,17 @@ public protocol TrapezioLifecycle {
     func onDisappear()
 
     /// Called when a modal overlay delivers a navigation result to this screen without
-    /// triggering a fresh ``onAppear()``.
+    /// triggering a fresh ``onAppear()`` (sheets, dialogs, and macOS full-screen covers, which
+    /// fall back to sheets).
     ///
-    /// The default implementation forwards to ``onAppear()``, so stores that already consume
-    /// navigation results in ``onAppear()`` work seamlessly for both pushed screens and overlays.
-    /// Override this method when you want result handling separate from appearance side effects.
+    /// On iOS, dismissing a `.fullScreenCover` (like popping a pushed screen) triggers SwiftUI's
+    /// ``onAppear()`` directly, so those results are delivered through ``onAppear()`` instead of
+    /// calling ``onNavigationResult()`` to avoid double-invoking ``onAppear()``.
+    ///
+    /// The default implementation forwards to ``onAppear()``, so stores that consume navigation
+    /// results in ``onAppear()`` work seamlessly for pushed screens, full-screen covers, sheets,
+    /// and dialogs. Override this method only when you want sheet/dialog result handling separate
+    /// from appearance side effects.
     func onNavigationResult()
 }
 

@@ -280,3 +280,51 @@ struct TrapezioMessageManagerTeardownTests {
         #expect(b == [message])
     }
 }
+
+// MARK: - TrapezioLifecycle
+
+@MainActor
+private final class DefaultResultLifecycle: TrapezioLifecycle {
+    var appearCount = 0
+
+    func onAppear() {
+        appearCount += 1
+    }
+}
+
+@MainActor
+private final class CustomResultLifecycle: TrapezioLifecycle {
+    var appearCount = 0
+    var resultCount = 0
+
+    func onAppear() {
+        appearCount += 1
+    }
+
+    func onNavigationResult() {
+        resultCount += 1
+    }
+}
+
+@Suite("TrapezioLifecycle")
+struct TrapezioLifecycleCallbackTests {
+
+    @Test("onNavigationResult forwards to onAppear by default")
+    @MainActor func onNavigationResultDefaultsToOnAppear() {
+        let lifecycle = DefaultResultLifecycle()
+
+        lifecycle.onNavigationResult()
+
+        #expect(lifecycle.appearCount == 1)
+    }
+
+    @Test("onNavigationResult can be overridden independently of onAppear")
+    @MainActor func onNavigationResultCanBeOverridden() {
+        let lifecycle = CustomResultLifecycle()
+
+        lifecycle.onNavigationResult()
+
+        #expect(lifecycle.appearCount == 0)
+        #expect(lifecycle.resultCount == 1)
+    }
+}

@@ -302,7 +302,7 @@ graph LR
     *   `dismiss()` — pop the current screen or dismiss the active modal overlay (inside a modal stack, pops inner screens before dismissing the overlay).
     *   `dismissToRoot()` — pop to root and dismiss any active overlay.
     *   `dismissTo(_ screen:)` — pop back to a specific screen and dismiss any active overlay.
-    *   `popWithResult(key:result:)` — pop the current screen (or dismiss the active overlay) and deliver a `TrapezioNavigationResult` to the receiving backstack entry below it. For dismissed overlays, signals `TrapezioLifecycle.onNavigationResult()` immediately (defaulting to `onAppear()`), since SwiftUI does not re-fire `.onAppear` after sheet dismissal. Ignored at root host (no-op; result is never stranded).
+    *   `popWithResult(key:result:)` — pop the current screen (or dismiss the active overlay) and deliver a `TrapezioNavigationResult` to the receiving backstack entry below it. For dismissed overlays that do not re-fire SwiftUI `.onAppear` (sheets, dialogs, and macOS `.fullScreenCover`), signals `TrapezioLifecycle.onNavigationResult()` immediately (defaulting to `onAppear()`); on iOS, `.fullScreenCover` dismissal re-fires `onAppear()` directly like pushed screens. Ignored at root host (no-op; result is never stranded).
     *   `consumeResult(forKey:)` / `consumeResult(forKey:as:)` — single-consumption result retrieval for the current backstack entry.
     *   `clearResults()` — removes all unconsumed results across all entries.
 *   **`TrapezioNavigationResult`**: Marker protocol (`Sendable`) for typed data passed between screens on pop.

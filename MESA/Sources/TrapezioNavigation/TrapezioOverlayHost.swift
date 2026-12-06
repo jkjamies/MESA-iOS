@@ -56,7 +56,7 @@ internal struct TrapezioEntryView: View {
 
     internal var body: some View {
         builder(entry.base, navigator, navigator.interop)
-            .environment(\.trapezioNavigationResultVersion, navigator.resultVersion(for: entry.id))
+            .environment(\.trapezioNavigationResultVersion, entry.resultSignal.version)
     }
 }
 
@@ -67,11 +67,12 @@ internal struct TrapezioOverlayHostModifier: ViewModifier {
     internal let builder: TrapezioScreenViewBuilder
 
     private var sheetBinding: Binding<TrapezioOverlayEntry?> {
-        Binding(
+        let presentedId = navigator.sheetOverlay?.id
+        return Binding(
             get: { navigator.sheetOverlay },
             set: { newValue in
-                if newValue == nil, let current = navigator.sheetOverlay {
-                    navigator.handleOverlayDismissed(id: current.id)
+                if newValue == nil, let presentedId {
+                    navigator.handleOverlayDismissed(id: presentedId)
                 }
             }
         )
@@ -79,11 +80,12 @@ internal struct TrapezioOverlayHostModifier: ViewModifier {
 
     #if !os(macOS)
         private var fullScreenBinding: Binding<TrapezioOverlayEntry?> {
-            Binding(
+            let presentedId = navigator.fullScreenOverlay?.id
+            return Binding(
                 get: { navigator.fullScreenOverlay },
                 set: { newValue in
-                    if newValue == nil, let current = navigator.fullScreenOverlay {
-                        navigator.handleOverlayDismissed(id: current.id)
+                    if newValue == nil, let presentedId {
+                        navigator.handleOverlayDismissed(id: presentedId)
                     }
                 }
             )
@@ -99,6 +101,7 @@ internal struct TrapezioOverlayHostModifier: ViewModifier {
                 .overlay {
                     dialogOverlayView
                 }
+                .animation(.easeInOut(duration: 0.2), value: navigator.dialogOverlay?.id)
         #else
             content
                 .sheet(item: sheetBinding) { overlay in
@@ -110,6 +113,7 @@ internal struct TrapezioOverlayHostModifier: ViewModifier {
                 .overlay {
                     dialogOverlayView
                 }
+                .animation(.easeInOut(duration: 0.2), value: navigator.dialogOverlay?.id)
         #endif
     }
 
@@ -123,10 +127,13 @@ internal struct TrapezioOverlayHostModifier: ViewModifier {
                         navigator.handleOverlayDismissed(id: dialog.id)
                     }
 
-                TrapezioOverlayContentView(overlay: dialog, builder: builder)
+                AnyView(TrapezioOverlayContentView(overlay: dialog, builder: builder))
                     .padding(24)
             }
             .accessibilityAddTraits(.isModal)
+            .accessibilityAction(.escape) {
+                navigator.handleOverlayDismissed(id: dialog.id)
+            }
             .transition(.opacity)
         }
     }
@@ -204,7 +211,8 @@ private struct TrapezioSheetOptionsModifier: ViewModifier {
         case .large:
             return .large
         case .fraction(let value):
-            return .fraction(value)
+            guard value.isFinite else { return .large }
+            return .fraction(min(max(value, 0.01), 1.0))
         }
     }
 }

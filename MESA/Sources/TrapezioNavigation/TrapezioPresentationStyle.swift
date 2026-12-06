@@ -22,9 +22,10 @@ import Foundation
 public struct TrapezioSheetOptions: Equatable, Sendable {
 
     /// Height detent for a presented sheet.
-    public enum Detent: Equatable, Hashable, Sendable {
+    public enum Detent: Hashable, Sendable {
         case medium
         case large
+        /// Fractional height of the screen (`0 < value <= 1`; out-of-range or non-finite values are clamped safely).
         case fraction(CGFloat)
     }
 

@@ -76,6 +76,10 @@ public protocol TrapezioNavigator: AnyObject {
     /// a no-op and `result` is discarded rather than stranded. Results are scoped to the receiving
     /// entry and discarded automatically if that entry leaves the stack without consuming them.
     ///
+    /// For overlays that do not re-fire SwiftUI `onAppear` on dismissal (sheets, dialogs, and macOS
+    /// full-screen covers), this triggers `TrapezioLifecycle.onNavigationResult()` immediately.
+    /// On iOS, `.fullScreenCover` dismissal re-fires `onAppear()` directly, matching pushed screens.
+    ///
     /// - Parameters:
     ///   - key: Unique key matching the consumer's `consumeResult(forKey:)` call.
     ///   - result: The result data to pass back.
@@ -96,12 +100,18 @@ public protocol TrapezioNavigator: AnyObject {
 }
 
 extension TrapezioNavigator {
-    /// Presents `screen` as a modal overlay using default options (`.sheet()`, single screen).
-    public func present(
-        _ screen: any TrapezioScreen,
-        style: TrapezioPresentationStyle = .sheet(),
-        withNavigationStack: Bool = false
-    ) {
-        present(screen, style: style, withNavigationStack: withNavigationStack)
+    /// Presents `screen` as a single-screen modal sheet using default options.
+    public func present(_ screen: any TrapezioScreen) {
+        present(screen, style: .sheet(), withNavigationStack: false)
+    }
+
+    /// Presents `screen` as a single-screen modal overlay with the given `style`.
+    public func present(_ screen: any TrapezioScreen, style: TrapezioPresentationStyle) {
+        present(screen, style: style, withNavigationStack: false)
+    }
+
+    /// Presents `screen` as a modal sheet, optionally wrapped in an isolated navigation stack.
+    public func present(_ screen: any TrapezioScreen, withNavigationStack: Bool) {
+        present(screen, style: .sheet(), withNavigationStack: withNavigationStack)
     }
 }
